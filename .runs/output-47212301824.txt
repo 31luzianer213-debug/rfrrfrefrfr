@@ -1,0 +1,1969 @@
+VPS-EXEC started at Thu Dec  3 21:58:08 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUN1-START $(date -u '+%Y-%m-%d %H:%M:%S UTC') ###"
+hostname
+echo "--- ferramentas"
+node -v 2>/dev/null; docker --version 2>/dev/null; command -v bun >/dev/null && bun --version || echo "sem bun"
+echo "--- porta 9001 livre?"
+ss -tlnp | grep ':9001 ' || echo "9001 LIVRE"
+echo "--- package.json"
+cat /root/deploy-inspect/backupzip/package.json
+echo "--- supabase client"
+for f in /root/deploy-inspect/backupzip/src/integrations/supabase/*; do echo "----- $f"; cat "$f"; done
+echo "--- use-session.ts"
+cat /root/deploy-inspect/backupzip/src/hooks/use-session.ts
+echo "--- entrar.tsx"
+cat /root/deploy-inspect/backupzip/src/routes/entrar.tsx
+echo "--- rotas api (lista + conteudo)"
+find /root/deploy-inspect/backupzip/src/routes/api -type f 2>/dev/null
+find /root/deploy-inspect/backupzip/src/routes/api -type f 2>/dev/null | while read -r f; do echo "----- $f"; cat "$f"; done
+echo "--- .env (apenas nomes das chaves)"
+sed -E 's/=.*/=<valor-oculto>/' /root/deploy-inspect/backupzip/.env
+echo "### RUN1-END ###"
+echo "--- diagnostico ssh do runner (na VPS nada muda)"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN1-START 2026-12-03 21:58:12 UTC ###
+instance-20260117-0116
+--- ferramentas
+v22.23.4
+Docker version 26.1.3, build 26.1.3-0ubuntu1~20.04.1
+sem bun
+--- porta 9001 livre?
+9001 LIVRE
+--- package.json
+{
+  "name": "tanstack_start_ts",
+  "private": true,
+  "sideEffects": false,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "build:dev": "vite build --mode development",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "overrides": {
+    "rolldown": "1.2.1"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.2.2",
+    "@lovable.dev/cloud-auth-js": "^1.1.2",
+    "@radix-ui/react-accordion": "^1.2.12",
+    "@radix-ui/react-alert-dialog": "^1.1.15",
+    "@radix-ui/react-aspect-ratio": "^1.1.8",
+    "@radix-ui/react-avatar": "^1.1.11",
+    "@radix-ui/react-checkbox": "^1.3.3",
+    "@radix-ui/react-collapsible": "^1.1.12",
+    "@radix-ui/react-context-menu": "^2.2.16",
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@radix-ui/react-dropdown-menu": "^2.1.16",
+    "@radix-ui/react-hover-card": "^1.1.15",
+    "@radix-ui/react-label": "^2.1.8",
+    "@radix-ui/react-menubar": "^1.1.16",
+    "@radix-ui/react-navigation-menu": "^1.2.14",
+    "@radix-ui/react-popover": "^1.1.15",
+    "@radix-ui/react-progress": "^1.1.8",
+    "@radix-ui/react-radio-group": "^1.3.8",
+    "@radix-ui/react-scroll-area": "^1.2.10",
+    "@radix-ui/react-select": "^2.2.6",
+    "@radix-ui/react-separator": "^1.1.8",
+    "@radix-ui/react-slider": "^1.3.6",
+    "@radix-ui/react-slot": "^1.2.4",
+    "@radix-ui/react-switch": "^1.2.6",
+    "@radix-ui/react-tabs": "^1.1.13",
+    "@radix-ui/react-toggle": "^1.1.10",
+    "@radix-ui/react-toggle-group": "^1.1.11",
+    "@radix-ui/react-tooltip": "^1.2.8",
+    "@supabase/supabase-js": "^2.118.0",
+    "@tailwindcss/vite": "^4.2.1",
+    "@tanstack/react-query": "^5.101.1",
+    "@tanstack/react-router": "1.170.41",
+    "@tanstack/react-start": "1.168.60",
+    "@tanstack/router-plugin": "1.168.42",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "date-fns": "^4.1.0",
+    "embla-carousel-react": "^8.6.0",
+    "input-otp": "^1.4.2",
+    "lucide-react": "^0.575.0",
+    "react": "^19.2.0",
+    "react-day-picker": "^9.14.0",
+    "react-dom": "^19.2.0",
+    "react-hook-form": "^7.71.2",
+    "react-resizable-panels": "^4.6.5",
+    "recharts": "^2.15.4",
+    "sonner": "^2.0.7",
+    "tailwind-merge": "^3.5.0",
+    "tailwindcss": "^4.2.1",
+    "tw-animate-css": "^1.3.4",
+    "vaul": "^1.1.2",
+    "vite-tsconfig-paths": "^6.0.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.32.0",
+    "@lovable.dev/vite-tanstack-config": "2.28.0",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.0.0",
+    "@types/node": "^22.16.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "drizzle-kit": "0.x",
+    "drizzle-orm": "0.x",
+    "eslint": "^9.32.0",
+    "eslint-config-prettier": "^10.1.1",
+    "eslint-plugin-prettier": "^5.2.6",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^15.15.0",
+    "jsdom": "^20.0.3",
+    "nitro": "3.0.260603-beta",
+    "postgres": "^3.4.9",
+    "prettier": "^3.7.3",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.56.1",
+    "vite": "8.1.5",
+    "vitest": "^4.1.10"
+  }
+}
+--- supabase client
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/auth-attacher.ts
+// This file is automatically generated. Do not edit it directly.
+import { createMiddleware } from '@tanstack/react-start'
+import { supabase } from './client'
+
+// Must be registered as a global `functionMiddleware` in `src/start.ts`; otherwise
+// the browser never attaches the bearer token to serverFn RPCs.
+export const attachSupabaseAuth = createMiddleware({ type: 'function' }).client(
+  async ({ next }) => {
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    return next({
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  },
+)
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/auth-middleware.ts
+// This file is automatically generated. Do not edit it directly.
+import { createMiddleware } from '@tanstack/react-start'
+import { getRequest } from '@tanstack/react-start/server'
+import { createClient } from '@supabase/supabase-js'
+import type { Database } from './types'
+
+
+
+
+function isNewSupabaseApiKey(value: string): boolean {
+  return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
+}
+
+function createSupabaseFetch(supabaseKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
+    );
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    // New Supabase API keys are opaque strings, not bearer JWTs.
+    if (isNewSupabaseApiKey(supabaseKey) && headers.get('Authorization') === `Bearer ${supabaseKey}`) {
+      headers.delete('Authorization');
+    }
+
+    headers.set('apikey', supabaseKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
+  async ({ next }) => {
+    
+    const SUPABASE_URL = process.env['SUPABASE_URL'];
+    const SUPABASE_PUBLISHABLE_KEY = process.env['SUPABASE_PUBLISHABLE_KEY'];
+
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+      const missing = [
+        ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
+        ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
+      ];
+      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+      console.error(`[Supabase] ${message}`);
+      throw new Error(message);
+    }
+    
+    const request = getRequest();
+
+    if (!request?.headers) {
+      throw new Error('Unauthorized: No request headers available');
+    }
+
+
+    const authHeader = request.headers.get('authorization');
+
+    if (!authHeader) {
+      throw new Error('Unauthorized: No authorization header provided');
+    }
+
+    if (!authHeader.startsWith('Bearer ')) {
+      throw new Error('Unauthorized: Only Bearer tokens are supported');
+    }
+
+    const token = authHeader.replace('Bearer ', '');
+    if (!token) {
+      throw new Error('Unauthorized: No token provided');
+    }
+
+    if (token.split('.').length !== 3) {
+      throw new Error('Unauthorized: Invalid token');
+    }
+
+    const supabase = createClient<Database>(
+      SUPABASE_URL!,
+      SUPABASE_PUBLISHABLE_KEY!,
+      {
+        global: {
+          fetch: createSupabaseFetch(SUPABASE_PUBLISHABLE_KEY!),
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+        auth: {
+          storage: undefined,
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      }
+    );
+
+    const { data, error } = await supabase.auth.getClaims(token);
+    if (error || !data?.claims) {
+      throw new Error('Unauthorized: Invalid token');
+    }
+
+    if (!data.claims.sub) {
+      throw new Error('Unauthorized: No user ID found in token');
+    }
+
+    return next({
+      context: {
+        supabase,
+        userId: data.claims.sub,
+        claims: data.claims,
+      },
+    });
+  },
+);
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/client.server.ts
+// This file is automatically generated. Do not edit it directly.
+// Server-side Supabase client with service role key - bypasses RLS.
+// Use this for admin operations in server functions and server routes only.
+// For user-authenticated queries (with RLS), use the auth middleware instead.
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from './types';
+
+function isNewSupabaseApiKey(value: string): boolean {
+  return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
+}
+
+function createSupabaseFetch(supabaseKey: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
+    );
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    // New Supabase API keys are opaque strings, not bearer JWTs.
+    if (isNewSupabaseApiKey(supabaseKey) && headers.get('Authorization') === `Bearer ${supabaseKey}`) {
+      headers.delete('Authorization');
+    }
+
+    headers.set('apikey', supabaseKey);
+    return fetch(input, { ...init, headers });
+  };
+}
+
+function createSupabaseAdminClient() {
+  const SUPABASE_URL = process.env['SUPABASE_URL'];
+  const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'];
+
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+    const missing = [
+      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
+      ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
+    ];
+    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+    console.error(`[Supabase] ${message}`);
+    throw new Error(message);
+  }
+
+  return createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+    global: {
+      fetch: createSupabaseFetch(SUPABASE_SERVICE_ROLE_KEY),
+    },
+    auth: {
+      storage: undefined,
+      persistSession: false,
+      autoRefreshToken: false,
+    }
+  });
+}
+
+let _supabaseAdmin: ReturnType<typeof createSupabaseAdminClient> | undefined;
+
+// Server-side Supabase client with service role - bypasses RLS
+// SECURITY: Only use this for trusted server-side operations, never expose to client code
+// Load inside server handlers: const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+// Top-level import is safe only in other .server.ts modules - route files and *.functions.ts ship to the client bundle.
+export const supabaseAdmin = new Proxy({} as ReturnType<typeof createSupabaseAdminClient>, {
+  get(_, prop, receiver) {
+    if (!_supabaseAdmin) _supabaseAdmin = createSupabaseAdminClient();
+    return Reflect.get(_supabaseAdmin, prop, receiver);
+  },
+});
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/client.ts
+// This file is automatically generated. Do not edit it directly.
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from './types';
+import { brokeredPreviewStorage } from './previewAuthStorage';
+
+function isNewSupabaseApiKey(value: string): boolean {
+  return value.startsWith('sb_publishable_') || value.startsWith('sb_secret_');
+}
+
+// The public URL can be reachable only from the browser, so server requests go to the runtime URL of the same backend.
+function serverSupabaseUrl(publicUrl: string, supabaseKey: string): string | undefined {
+  if (typeof window !== 'undefined' || typeof process === 'undefined') return undefined;
+  const serverUrl = process.env['SUPABASE_URL']?.replace(/\/+$/, '');
+  if (!serverUrl || serverUrl === publicUrl || process.env['SUPABASE_PUBLISHABLE_KEY'] !== supabaseKey) return undefined;
+  return serverUrl;
+}
+
+function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof fetch {
+  const publicUrl = supabaseUrl.replace(/\/+$/, '');
+  const serverUrl = serverSupabaseUrl(publicUrl, supabaseKey);
+  return (input, init) => {
+    const headers = new Headers(
+      typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
+    );
+
+    if (init?.headers) {
+      new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+    }
+
+    // New Supabase API keys are opaque strings, not bearer JWTs.
+    if (isNewSupabaseApiKey(supabaseKey) && headers.get('Authorization') === `Bearer ${supabaseKey}`) {
+      headers.delete('Authorization');
+    }
+
+    headers.set('apikey', supabaseKey);
+    if (serverUrl) {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith(`${publicUrl}/`)) {
+        const target = serverUrl + url.slice(publicUrl.length);
+        const request = typeof input === 'string' || input instanceof URL ? target : new Request(target, input);
+        return fetch(request, { ...init, headers });
+      }
+    }
+    return fetch(input, { ...init, headers });
+  };
+}
+
+
+function createSupabaseClient() {
+  // Use import.meta.env for client-side (Vite build-time replacement)
+  // Fall back to process.env for SSR (server-side rendering)
+  const SUPABASE_URL = import.meta.env['VITE_SUPABASE_URL'] || process.env['SUPABASE_URL'];
+  const SUPABASE_PUBLISHABLE_KEY = import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_PUBLISHABLE_KEY'];
+
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    const missing = [
+      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
+      ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
+    ];
+    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+    console.error(`[Supabase] ${message}`);
+    throw new Error(message);
+  }
+
+  return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: {
+      fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY),
+    },
+    auth: {
+      storage: brokeredPreviewStorage(),
+      persistSession: true,
+      autoRefreshToken: true,
+    },
+  });
+}
+
+let _supabase: ReturnType<typeof createSupabaseClient> | undefined;
+
+// Import the supabase client like this:
+// import { supabase } from "@/integrations/supabase/client";
+export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>, {
+  get(_, prop, receiver) {
+    if (!_supabase) _supabase = createSupabaseClient();
+    return Reflect.get(_supabase, prop, receiver);
+  },
+});
+
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/cron-auth.ts
+// This file is automatically generated. Do not edit it directly.
+export async function authenticateCronRequest(
+  request: Request,
+): Promise<Response | null> {
+  const currentSecret = process.env['LOVABLE_CRON_SECRET']
+  const previousSecret = process.env['LOVABLE_CRON_SECRET_PREVIOUS']
+
+  if (!currentSecret) {
+    return new Response('Server configuration error', { status: 500 })
+  }
+
+  const match = /^Bearer ([^\s,]+)$/.exec(
+    request.headers.get('authorization') ?? '',
+  )
+  const token = match?.[1]
+  if (!token) {
+    return new Response('Unauthorized', { status: 401 })
+  }
+
+  const { createHash, timingSafeEqual } = await import('node:crypto')
+  const digest = (value: string) =>
+    createHash('sha256').update(value, 'utf8').digest()
+  const providedDigest = digest(token)
+  const currentMatches = timingSafeEqual(providedDigest, digest(currentSecret))
+  const previousMatches = timingSafeEqual(
+    providedDigest,
+    digest(previousSecret ?? currentSecret),
+  )
+
+  if (!currentMatches && !previousMatches) {
+    return new Response('Unauthorized', { status: 401 })
+  }
+
+  return null
+}
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/previewAuthStorage.ts
+// This file is automatically generated. Do not edit it directly.
+
+/** Storage accepted by Supabase's `auth.storage` option; `localStorage` and the editor broker both satisfy it. */
+export interface PreviewAuthStorage {
+  getItem: (key: string) => string | null | Promise<string | null>;
+  setItem: (key: string, value: string) => void | Promise<void>;
+  removeItem: (key: string) => void | Promise<void>;
+}
+
+type BrokerRequestType = 'lovable-preview-auth:get' | 'lovable-preview-auth:set' | 'lovable-preview-auth:remove';
+
+interface BrokerRequest {
+  type: BrokerRequestType;
+  requestId: string;
+  projectId: string;
+  key: string;
+  value?: string;
+}
+
+interface BrokerReply {
+  ok: boolean;
+  value: string | null;
+}
+
+const RESULT = 'lovable-preview-auth:result';
+
+function readBrokerReply(data: unknown, requestId: string): BrokerReply | null {
+  if (typeof data !== 'object' || data === null) return null;
+  if (!('type' in data) || data.type !== RESULT) return null;
+  if (!('requestId' in data) || data.requestId !== requestId) return null;
+  return {
+    ok: 'ok' in data && Boolean(data.ok),
+    value: 'value' in data && typeof data.value === 'string' ? data.value : null,
+  };
+}
+
+/** Undefined when the browser blocks storage, so Supabase keeps the session in memory. */
+function safeLocalStorage(): Storage | undefined {
+  try {
+    const storage = localStorage;
+    // Storage at quota still holds a session to restore, so probe with a read.
+    storage.getItem('__lovable_storage_probe__');
+    return storage;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * On a Lovable preview surface, broker the auth session to the editor over
+ * postMessage so the project's preview surfaces share one login; else localStorage.
+ */
+export function brokeredPreviewStorage(): PreviewAuthStorage | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const host = location.hostname;
+  const PREVIEW_ZONES = ['lovableproject.com', 'lovableproject-dev.com', 'lovable.app', 'gpt-eng.com', 'gptengineer.run'];
+  const onPreviewZone = PREVIEW_ZONES.some((z) => host === z || host.endsWith('.' + z));
+  // Read the id only from non-user-controlled host positions, so a user-named
+  // preview--<name> host can't smuggle another project's id.
+  const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+  const projectId = onPreviewZone
+    ? (new RegExp('^(?:id-preview(?:-[a-z0-9]+)?|project)--(' + UUID + ')(?:-dev)?(?=\\.|$)', 'i').exec(host)?.[1]
+        ?? new RegExp('^live--(' + UUID + ')(?:-thr_[a-z0-9]+)?(?=\\.|$)', 'i').exec(host)?.[1]
+        ?? new RegExp('^(' + UUID + ')(?=[.-])', 'i').exec(host)?.[1])
+    : undefined;
+  // lib.dom types window.parent and location.ancestorOrigins as always set, but a
+  // detached frame has no parent and not every browser implements ancestorOrigins.
+  const parentWindow = window.parent as Window | null;
+  const framed = parentWindow !== null && parentWindow !== window;
+  if (!projectId || !framed) return safeLocalStorage();
+
+  // Post only to the real editor ancestor, validated as a Lovable origin, so the
+  // session token can never reach an untrusted embedder.
+  const dev = host.endsWith('.lovableproject-dev.com') || host.endsWith('.gpt-eng.com');
+  const EDITOR = dev
+    ? /^https:\/\/([a-z0-9-]+\.)*(lovable\.dev|gptengineer\.app)$|^http:\/\/localhost:3000$/
+    : /^https:\/\/([a-z0-9-]+\.)*(lovable\.dev|gptengineer\.app)$/;
+  const ancestorOrigins = location.ancestorOrigins as DOMStringList | undefined;
+  const ancestor = ancestorOrigins?.[0] ?? (document.referrer ? new URL(document.referrer).origin : '');
+  const editorOrigins = ancestor && EDITOR.test(ancestor)
+    ? [ancestor]
+    : (dev ? ['https://lovable.dev', 'http://localhost:3000'] : ['https://lovable.dev']);
+  const TIMEOUT = 2000;
+  const newId = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+  const request = (type: BrokerRequestType, key: string, value?: string): Promise<BrokerReply | null> =>
+    new Promise((resolve) => {
+      const requestId = newId();
+      let done = false;
+      const finish = (reply: BrokerReply | null) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        window.removeEventListener('message', onMessage);
+        resolve(reply);
+      };
+      const onMessage = (e: MessageEvent<unknown>) => {
+        if (!editorOrigins.includes(e.origin)) return;
+        const reply = readBrokerReply(e.data, requestId);
+        if (reply) finish(reply);
+      };
+      window.addEventListener('message', onMessage);
+      const timer = setTimeout(() => { finish(null); }, TIMEOUT);
+      const msg: BrokerRequest = { type, requestId, projectId, key };
+      if (value !== undefined) msg.value = value;
+      // targetOrigin per trusted editor origin, so a session token never reaches an arbitrary embedder.
+      for (const origin of editorOrigins) window.parent.postMessage(msg, origin);
+    });
+
+  // The editor may not be listening yet at the first getItem, so retry once.
+  let firstGet = true;
+  const RETRY_DELAY = 250;
+  // Blocked third-party storage throws here; seeding must not break broker reads.
+  const readLocal = (key: string): string | null | undefined => { try { return localStorage.getItem(key); } catch { return undefined; } };
+
+  return {
+    getItem: async (key) => {
+      // Sent with GET and REMOVE so an editor that never cached this session can check or revoke it.
+      const local = readLocal(key);
+      let res = await request('lovable-preview-auth:get', key, local ?? undefined);
+      if (!res && firstGet) {
+        await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY));
+        res = await request('lovable-preview-auth:get', key, local ?? undefined);
+      }
+      firstGet = false;
+      // '' is the logout tombstone: clear the local copy too so it can't resurrect if
+      // the broker later goes silent. A null value means never-synced -> keep local.
+      if (res?.ok && res.value !== null) {
+        if (res.value === '') {
+          if (local !== undefined && readLocal(key) === local) {
+            try { localStorage.removeItem(key); } catch { /* blocked storage: the editor already revoked the session */ }
+          }
+          return null;
+        }
+        // Seed this origin so a new tab, whose editor holds no session, stays signed in.
+        if (local === null && readLocal(key) === null) {
+          try { localStorage.setItem(key, res.value); } catch { /* storage full: still return the editor's session */ }
+        }
+        return res.value;
+      }
+      return readLocal(key) ?? null;
+    },
+    setItem: (key, value) => {
+      try { localStorage.setItem(key, value); } catch { /* blocked storage: the editor still gets the session */ }
+      return request('lovable-preview-auth:set', key, value).then((res) => {
+        if (res?.ok && res.value !== null && readLocal(key) === value) {
+          try {
+            if (res.value === '') localStorage.removeItem(key);
+            else localStorage.setItem(key, res.value);
+          } catch { /* storage full: the editor still holds the session */ }
+        }
+      });
+    },
+    removeItem: (key) => {
+      const local = readLocal(key);
+      try { localStorage.removeItem(key); } catch { /* blocked storage: the editor still revokes the session */ }
+      return request('lovable-preview-auth:remove', key, local ?? undefined).then(() => {});
+    },
+  };
+}
+----- /root/deploy-inspect/backupzip/src/integrations/supabase/types.ts
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.18"
+  }
+  public: {
+    Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          actor: string | null
+          created_at: string
+          id: number
+          new_value: Json | null
+          old_value: Json | null
+          target: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor?: string | null
+          created_at?: string
+          id?: never
+          new_value?: Json | null
+          old_value?: Json | null
+          target: string
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          created_at?: string
+          id?: never
+          new_value?: Json | null
+          old_value?: Json | null
+          target?: string
+        }
+        Relationships: []
+      }
+      blocked_users: {
+        Row: {
+          created_at: string
+          reason: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          reason?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          reason?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      bonus_tiers: {
+        Row: {
+          active: boolean
+          bonus_percent: number
+          created_at: string
+          id: string
+          min_amount: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          bonus_percent: number
+          created_at?: string
+          id?: string
+          min_amount: number
+        }
+        Update: {
+          active?: boolean
+          bonus_percent?: number
+          created_at?: string
+          id?: string
+          min_amount?: number
+        }
+        Relationships: []
+      }
+      customer_push_subs: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_ok_at: string | null
+          p256dh: string
+          user_agent: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_ok_at?: string | null
+          p256dh: string
+          user_agent?: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_ok_at?: string | null
+          p256dh?: string
+          user_agent?: string
+        }
+        Relationships: []
+      }
+      deposits: {
+        Row: {
+          amount: number
+          bonus: number
+          copy_paste: string | null
+          created_at: string
+          id: string
+          mistic_tx_id: string | null
+          payer_cpf: string
+          payer_name: string
+          qr_base64: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          bonus?: number
+          copy_paste?: string | null
+          created_at?: string
+          id?: string
+          mistic_tx_id?: string | null
+          payer_cpf: string
+          payer_name: string
+          qr_base64?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          bonus?: number
+          copy_paste?: string | null
+          created_at?: string
+          id?: string
+          mistic_tx_id?: string | null
+          payer_cpf?: string
+          payer_name?: string
+          qr_base64?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      digital_orders: {
+        Row: {
+          admin_unread: boolean
+          content: string
+          created_at: string
+          customer_unread: boolean
+          delivered_at: string | null
+          delivery_mode: string
+          id: string
+          last_message_at: string | null
+          price: number
+          product_id: string | null
+          product_name: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_unread?: boolean
+          content: string
+          created_at?: string
+          customer_unread?: boolean
+          delivered_at?: string | null
+          delivery_mode?: string
+          id?: string
+          last_message_at?: string | null
+          price: number
+          product_id?: string | null
+          product_name: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_unread?: boolean
+          content?: string
+          created_at?: string
+          customer_unread?: boolean
+          delivered_at?: string | null
+          delivery_mode?: string
+          id?: string
+          last_message_at?: string | null
+          price?: number
+          product_id?: string | null
+          product_name?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "digital_orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "digital_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      digital_products: {
+        Row: {
+          active: boolean
+          category: string
+          created_at: string
+          delivery_mode: string
+          description: string
+          id: string
+          image_url: string | null
+          name: string
+          price: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          delivery_mode?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name: string
+          price: number
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          delivery_mode?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+          price?: number
+        }
+        Relationships: []
+      }
+      digital_stock: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          product_id: string
+          sold_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          product_id: string
+          sold_at?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          sold_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "digital_stock_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "digital_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feature_flags: {
+        Row: {
+          category: string
+          config: NonNullable<Json>
+          description: string
+          enabled: boolean
+          key: string
+          name: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          config?: NonNullable<Json>
+          description?: string
+          enabled?: boolean
+          key: string
+          name: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category?: string
+          config?: NonNullable<Json>
+          description?: string
+          enabled?: boolean
+          key?: string
+          name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      gift_cards: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          redeemed_at: string | null
+          redeemed_by: string | null
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          value: number
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          redeemed_at?: string | null
+          redeemed_by?: string | null
+          value?: number
+        }
+        Relationships: []
+      }
+      order_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          order_id: string
+          sender: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          order_id: string
+          sender: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          order_id?: string
+          sender?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_messages_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "digital_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          copy_paste: string | null
+          created_at: string
+          customer_cpf: string
+          customer_name: string
+          delivered_at: string | null
+          face_value: number
+          id: string
+          mistic_tx_id: string | null
+          operator: string
+          paid_at: string | null
+          phone: string
+          price: number
+          product_id: string | null
+          qr_base64: string | null
+          refund_reason: string | null
+          refunded_at: string | null
+          requires_sms: boolean
+          sms_code: string | null
+          sms_requests: number
+          sms_status: string
+          sms_updated_at: string | null
+          source: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          copy_paste?: string | null
+          created_at?: string
+          customer_cpf: string
+          customer_name: string
+          delivered_at?: string | null
+          face_value: number
+          id?: string
+          mistic_tx_id?: string | null
+          operator: string
+          paid_at?: string | null
+          phone: string
+          price: number
+          product_id?: string | null
+          qr_base64?: string | null
+          refund_reason?: string | null
+          refunded_at?: string | null
+          requires_sms?: boolean
+          sms_code?: string | null
+          sms_requests?: number
+          sms_status?: string
+          sms_updated_at?: string | null
+          source?: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          copy_paste?: string | null
+          created_at?: string
+          customer_cpf?: string
+          customer_name?: string
+          delivered_at?: string | null
+          face_value?: number
+          id?: string
+          mistic_tx_id?: string | null
+          operator?: string
+          paid_at?: string | null
+          phone?: string
+          price?: number
+          product_id?: string | null
+          qr_base64?: string | null
+          refund_reason?: string | null
+          refunded_at?: string | null
+          requires_sms?: boolean
+          sms_code?: string | null
+          sms_requests?: number
+          sms_status?: string
+          sms_updated_at?: string | null
+          source?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          active: boolean
+          created_at: string
+          face_value: number
+          id: string
+          operator: string
+          price: number
+          requires_sms: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          face_value: number
+          id?: string
+          operator: string
+          price: number
+          requires_sms?: boolean
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          face_value?: number
+          id?: string
+          operator?: string
+          price?: number
+          requires_sms?: boolean
+        }
+        Relationships: []
+      }
+      promo_pushes: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          failed: number
+          id: string
+          sent: number
+          title: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          failed?: number
+          id?: string
+          sent?: number
+          title: string
+          url?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          failed?: number
+          id?: string
+          sent?: number
+          title?: string
+          url?: string
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          last_ok_at: string | null
+          p256dh: string
+          user_agent: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          last_ok_at?: string | null
+          p256dh: string
+          user_agent?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          last_ok_at?: string | null
+          p256dh?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: string
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
+      site_appearance: {
+        Row: {
+          accent_color: string
+          background_color: string
+          default_theme: string
+          font: string
+          header_layout: string
+          hero_layout: string
+          id: number
+          logo_data: string | null
+          primary_color: string
+          radius: number
+          show_grid: boolean
+          store_name: string
+          tagline: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accent_color?: string
+          background_color?: string
+          default_theme?: string
+          font?: string
+          header_layout?: string
+          hero_layout?: string
+          id?: number
+          logo_data?: string | null
+          primary_color?: string
+          radius?: number
+          show_grid?: boolean
+          store_name?: string
+          tagline?: string
+          updated_at?: string
+        }
+        Update: {
+          accent_color?: string
+          background_color?: string
+          default_theme?: string
+          font?: string
+          header_layout?: string
+          hero_layout?: string
+          id?: number
+          logo_data?: string | null
+          primary_color?: string
+          radius?: number
+          show_grid?: boolean
+          store_name?: string
+          tagline?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      support_messages: {
+        Row: {
+          attachment_kind: string | null
+          attachment_path: string | null
+          body: string
+          created_at: string
+          id: string
+          sender: string
+          thread_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attachment_kind?: string | null
+          attachment_path?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          sender: string
+          thread_id: string
+        }
+        Update: {
+          attachment_kind?: string | null
+          attachment_path?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          sender?: string
+          thread_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_messages_thread_id_fkey"
+            columns: ["thread_id"]
+            isOneToOne: false
+            referencedRelation: "support_threads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_threads: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          id: string
+          last_message_at: string
+          status: string
+          subject: string
+          unread_admin: number
+          unread_user: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          status?: string
+          subject?: string
+          unread_admin?: number
+          unread_user?: number
+          user_id: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          status?: string
+          subject?: string
+          unread_admin?: number
+          unread_user?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      support_tickets: {
+        Row: {
+          chat_id: number
+          closed_at: string | null
+          created_at: string
+          id: string
+          last_message_at: string
+          status: string
+          subject: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          chat_id: number
+          closed_at?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          status?: string
+          subject?: string
+          user_id?: string | null
+        }
+        Update: {
+          chat_id?: number
+          closed_at?: string | null
+          created_at?: string
+          id?: string
+          last_message_at?: string
+          status?: string
+          subject?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      telegram_link_codes: {
+        Row: {
+          code: string
+          created_at: string
+          expires_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          expires_at: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          expires_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      telegram_messages: {
+        Row: {
+          chat_id: number
+          created_at: string
+          direction: string
+          id: number
+          text: string | null
+          update_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          chat_id: number
+          created_at?: string
+          direction: string
+          id?: never
+          text?: string | null
+          update_id?: number | null
+        }
+        Update: {
+          chat_id?: number
+          created_at?: string
+          direction?: string
+          id?: never
+          text?: string | null
+          update_id?: number | null
+        }
+        Relationships: []
+      }
+      telegram_users: {
+        Row: {
+          blocked_bot: boolean
+          chat_id: number
+          created_at: string
+          first_name: string | null
+          last_seen_at: string
+          state: NonNullable<Json>
+          user_id: string | null
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_bot?: boolean
+          chat_id: number
+          created_at?: string
+          first_name?: string | null
+          last_seen_at?: string
+          state?: NonNullable<Json>
+          user_id?: string | null
+          username?: string | null
+        }
+        Update: {
+          blocked_bot?: boolean
+          chat_id?: number
+          created_at?: string
+          first_name?: string | null
+          last_seen_at?: string
+          state?: NonNullable<Json>
+          user_id?: string | null
+          username?: string | null
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      wallets: {
+        Row: {
+          balance: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      admin_adjust_balance: {
+        Args: { _delta: number; _reason: string; _user_id: string }
+        Returns: number
+      }
+      admin_finish_order: {
+        Args: { _action: string; _order_id: string }
+        Returns: undefined
+      }
+      admin_push_event: {
+        Args: { _body: string; _tab: string; _title: string }
+        Returns: undefined
+      }
+      admin_refund_order: {
+        Args: { _order_id: string; _reason: string }
+        Returns: number
+      }
+      admin_request_sms: { Args: { _order_id: string }; Returns: number }
+      admin_set_blocked: {
+        Args: { _blocked: boolean; _reason?: string; _user_id: string }
+        Returns: undefined
+      }
+      admin_support_reply: {
+        Args: { _body: string; _thread: string }
+        Returns: undefined
+      }
+      bot_buy: {
+        Args: { _phone: string; _product_id: string; _user_id: string }
+        Returns: string
+      }
+      buy_digital: { Args: { _product_id: string }; Returns: string }
+      buy_with_balance: {
+        Args: { _phone: string; _product_id: string }
+        Returns: string
+      }
+      credit_deposit: { Args: { _deposit_id: string }; Returns: boolean }
+      digital_stock_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          available: number
+          product_id: string
+        }[]
+      }
+      feature_enabled: { Args: { _key: string }; Returns: boolean }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_blocked: { Args: { _uid: string }; Returns: boolean }
+      mark_order_read: { Args: { _order_id: string }; Returns: undefined }
+      mask_cpf: { Args: { _c: string }; Returns: string }
+      public_feature_flags: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          config: Json
+          enabled: boolean
+          key: string
+        }[]
+      }
+      redeem_gift: { Args: { _code: string }; Returns: number }
+      send_order_message: {
+        Args: { _body: string; _order_id: string }
+        Returns: string
+      }
+      submit_sms_code: {
+        Args: { _code: string; _order_id: string }
+        Returns: undefined
+      }
+      support_close: { Args: { _thread: string }; Returns: string[] }
+      support_mark_read: { Args: { _thread: string }; Returns: undefined }
+      support_send: { Args: { _body: string }; Returns: string }
+      support_send_media: {
+        Args: { _body?: string; _kind: string; _path: string }
+        Returns: string
+      }
+    }
+    Enums: {
+      app_role: "admin" | "user"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["admin", "user"],
+    },
+  },
+} as const
+--- use-session.ts
+import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+export function useSession() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    supabase.auth.getSession().then(({ data: d }) => {
+      setSession(d.session);
+      setReady(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return { session, user: session?.user ?? null, ready };
+}
+
+export function useBalance(userId: string | undefined) {
+  return useQuery({
+    queryKey: ["balance", userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("wallets").select("balance").eq("user_id", userId!).maybeSingle();
+      if (error) throw new Error(error.message);
+      return Number(data?.balance ?? 0);
+    },
+  });
+}
+--- entrar.tsx
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { lovable } from "@/integrations/lovable/index";
+import { useSession } from "@/hooks/use-session";
+import { useFeature } from "@/hooks/use-features";
+import { SiteHeader } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export const Route = createFileRoute("/entrar")({
+  head: () => ({
+    meta: [
+      { title: "Entrar — Recarga Já" },
+      { name: "description", content: "Entre ou crie sua conta para adicionar saldo e recarregar em um clique." },
+      { property: "og:title", content: "Entrar — Recarga Já" },
+      { property: "og:description", content: "Sua carteira de recargas com saldo por Pix." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Entrar,
+});
+
+function Entrar() {
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const [mode, setMode] = useState<"in" | "up">("in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canSignup = useFeature("customer_signup");
+  const canReset = useFeature("password_reset");
+  useEffect(() => { if (user) navigate({ to: "/conta" }); }, [user, navigate]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = mode === "in"
+      ? await supabase.auth.signInWithPassword({ email, password })
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/conta` } });
+    setBusy(false);
+    if (error) toast.error(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
+    else if (mode === "up") toast.success("Conta criada! Confirme pelo link no seu e-mail e depois entre.");
+  }
+
+  async function google() {
+    setBusy(true);
+    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/entrar` });
+    if (r.error) { setBusy(false); toast.error("Não foi possível entrar com o Google. Tente de novo."); return; }
+    if (r.redirected) return;
+    setBusy(false);
+  }
+
+  return (
+    <div className="min-h-screen bg-hero">
+      <SiteHeader />
+      <main className="mx-auto grid max-w-md px-5 py-16">
+        <form onSubmit={submit} className="surface space-y-5 p-7">
+          <div>
+            <h1 className="text-2xl font-bold">{mode === "in" ? "Bem-vindo de volta" : "Crie sua conta"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Adicione saldo uma vez e recarregue quando quiser.</p>
+          </div>
+          <div className="space-y-1.5"><Label htmlFor="em">E-mail</Label><Input id="em" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+          <div className="space-y-1.5"><Label htmlFor="pw">Senha</Label><Input id="pw" type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} /></div>
+          <Button type="submit" size="lg" className="w-full shadow-glow" disabled={busy}>{busy ? "Aguarde..." : mode === "in" ? "Entrar" : "Criar conta"}</Button>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
+          <Button type="button" variant="outline" size="lg" className="w-full gap-2" disabled={busy} onClick={google}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.6 3.9-5.4 3.9-3.3 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+            Continuar com Google
+          </Button>
+          {mode === "in" && canReset && <Link to="/redefinir-senha" className="block text-center text-sm text-muted-foreground hover:text-foreground">Esqueci minha senha</Link>}
+          {(canSignup || mode === "up") && <button type="button" className="w-full text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+            {mode === "in" ? "Não tem conta? Criar agora" : "Já tenho conta"}
+          </button>}
+        </form>
+      </main>
+    </div>
+  );
+}
+--- rotas api (lista + conteudo)
+/root/deploy-inspect/backupzip/src/routes/api/public/mistic/webhook.ts
+/root/deploy-inspect/backupzip/src/routes/api/public/telegram/webhook.ts
+/root/deploy-inspect/backupzip/src/routes/api/public/push/notify.ts
+----- /root/deploy-inspect/backupzip/src/routes/api/public/mistic/webhook.ts
+import { createFileRoute } from "@tanstack/react-router";
+
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length || !a) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+/**
+ * Mistic Pay webhook. Mistic sends no signature, so: (1) the URL carries a secret key,
+ * (2) the body is never trusted — we only take the transactionId and re-check the
+ * status with Mistic's API before crediting. Idempotent (credit_deposit only pays once).
+ */
+export const Route = createFileRoute("/api/public/mistic/webhook")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: s } = await supabaseAdmin.from("settings").select("value").eq("key", "mistic_webhook_secret").maybeSingle();
+        const key = new URL(request.url).searchParams.get("key") ?? "";
+        if (!safeEqual(key, s?.value ?? "")) return new Response("Unauthorized", { status: 401 });
+
+        let body: { transactionId?: unknown; transactionType?: unknown } = {};
+        try { body = await request.json(); } catch { return Response.json({ ok: true, ignored: true }); }
+        const tx = String(body.transactionId ?? "").trim();
+        if (!tx || tx.length > 100 || String(body.transactionType ?? "DEPOSITO").toUpperCase() !== "DEPOSITO") {
+          return Response.json({ ok: true, ignored: true });
+        }
+        try {
+          const { data: dep } = await supabaseAdmin.from("deposits").select("id,status,mistic_tx_id").eq("mistic_tx_id", tx).maybeSingle();
+          if (dep) {
+            const { refreshDeposit } = await import("@/lib/deposit.server");
+            await refreshDeposit(supabaseAdmin, dep);
+          } else {
+            const { data: o } = await supabaseAdmin.from("orders").select("id,status").eq("mistic_tx_id", tx).maybeSingle();
+            if (o && o.status === "pending") {
+              const { misticStatus } = await import("@/lib/mistic.server");
+              const next = await misticStatus(supabaseAdmin, tx);
+              if (next) await supabaseAdmin.from("orders").update({ status: next }).eq("id", o.id).eq("status", "pending");
+            }
+          }
+        } catch (e) {
+          console.error("Mistic webhook failed", e);
+        }
+        return Response.json({ ok: true });
+      },
+    },
+  },
+});
+----- /root/deploy-inspect/backupzip/src/routes/api/public/telegram/webhook.ts
+import { createFileRoute } from "@tanstack/react-router";
+
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length || !a) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+export const Route = createFileRoute("/api/public/telegram/webhook")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data } = await supabaseAdmin.from("settings").select("value").eq("key", "telegram_webhook_secret").maybeSingle();
+        const expected = data?.value ?? "";
+        const got = request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "";
+        if (!safeEqual(got, expected)) return new Response("Unauthorized", { status: 401 });
+        let update: unknown;
+        try {
+          update = await request.json();
+        } catch {
+          return Response.json({ ok: true, ignored: true });
+        }
+        if (!update || typeof (update as { update_id?: unknown }).update_id !== "number") return Response.json({ ok: true, ignored: true });
+        try {
+          const { handleUpdate } = await import("@/lib/telegram.server");
+          await handleUpdate(supabaseAdmin, update);
+        } catch (e) {
+          // Always 200 so Telegram doesn't retry forever on a bad update.
+          console.error("Telegram update failed", e);
+        }
+        return Response.json({ ok: true });
+      },
+    },
+  },
+});
+----- /root/deploy-inspect/backupzip/src/routes/api/public/push/notify.ts
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+const Body = z.object({ title: z.string().min(1).max(80), body: z.string().max(160).default(""), tab: z.string().regex(/^[a-z]{2,20}$/) });
+
+function safeEqual(a: string, b: string) {
+  if (a.length !== b.length || a.length === 0) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+// Called only by the database (trigger) with the secret stored in settings; sends alerts to admin devices.
+export const Route = createFileRoute("/api/public/push/notify")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: row } = await supabaseAdmin.from("settings").select("value").eq("key", "push_hook_secret").maybeSingle();
+        if (!row?.value || !safeEqual(request.headers.get("X-Push-Secret") ?? "", row.value)) return new Response("Unauthorized", { status: 401 });
+        const parsed = Body.safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return Response.json({ error: "invalid body" }, { status: 400 });
+        const { sendToAdmins } = await import("@/lib/webpush.server");
+        const r = await sendToAdmins(supabaseAdmin, parsed.data);
+        return Response.json(r);
+      },
+    },
+  },
+});
+--- .env (apenas nomes das chaves)
+SUPABASE_PROJECT_ID=<valor-oculto>
+SUPABASE_PUBLISHABLE_KEY=<valor-oculto>
+SUPABASE_URL=<valor-oculto>
+VITE_SUPABASE_PROJECT_ID=<valor-oculto>
+VITE_SUPABASE_PUBLISHABLE_KEY=<valor-oculto>
+VITE_SUPABASE_URL=<valor-oculto>
+### RUN1-END ###
+--- diagnostico ssh do runner (na VPS nada muda)
+VPS-EXIT-CODE: 0
