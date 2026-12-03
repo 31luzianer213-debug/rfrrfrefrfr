@@ -1,0 +1,326 @@
+VPS-EXEC started at Thu Dec  3 22:05:18 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+B=/root/deploy-inspect/backupzip
+echo "### RUN6-START ###"
+echo "--- wallet.functions.ts (padrao de serverFn)"
+cat $B/src/lib/wallet.functions.ts | head -80
+echo "--- admin.functions.ts: partes de customers (grep contexto)"
+grep -n "customers\|profiles\|bloqueado\|blocked" $B/src/lib/admin.functions.ts | head -20
+echo "--- admin.functions.ts head 120"
+head -120 $B/src/lib/admin.functions.ts
+echo "--- migrations 0003 e 0005 (tabelas novas?)"
+grep -n "create table\|alter table\|create or replace function" $B/drizzle/migrations/0003_admin_users_bonus_gifts.sql $B/drizzle/migrations/0005_support_and_digital_catalog.sql | head -30
+echo "--- todas as tabelas criadas em todas as migrations"
+grep -hn "create table" $B/drizzle/migrations/*.sql | sed 's/^[0-9]*:create table //' | head -30
+echo "--- feature_flags seed"
+grep -rn "customer_signup\|feature_flags" $B/drizzle/migrations/*.sql | head -10
+echo "--- ferramentas build"
+npm --version 2>/dev/null; node --version
+echo "--- server.ts"
+cat $B/src/server.ts 2>/dev/null || echo "sem server.ts"
+echo "### RUN6-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN6-START ###
+--- wallet.functions.ts (padrao de serverFn)
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isValidCpf } from "./cpf";
+
+export const createDeposit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        amount: z.number().positive().max(100000),
+        name: z.string().trim().min(3).max(120),
+        cpf: z.string().refine(isValidCpf, "CPF inválido"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { createDepositFor } = await import("./deposit.server");
+    const dep = await createDepositFor(supabaseAdmin, context.userId, data.amount, data.name, data.cpf);
+    return { id: dep.id };
+  });
+
+export const checkDeposit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: d } = await supabaseAdmin
+      .from("deposits")
+      .select("id,user_id,status,amount,bonus,copy_paste,qr_base64,mistic_tx_id,created_at")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!d || d.user_id !== context.userId) throw new Error("Depósito não encontrado");
+    const { refreshDeposit } = await import("./deposit.server");
+    d.status = await refreshDeposit(supabaseAdmin, d);
+    const { mistic_tx_id: _t, user_id: _u, ...pub } = d;
+    return pub;
+  });
+
+/** Public deposit limits for the wallet form. */
+export const getDepositLimits = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("settings").select("key,value").in("key", ["deposit_min", "deposit_max"]);
+  const m = Object.fromEntries((data ?? []).map((r) => [r.key, Number(r.value)]));
+  return { min: m["deposit_min"] || 5, max: m["deposit_max"] || 1000 };
+});
+--- admin.functions.ts: partes de customers (grep contexto)
+20:  blocked: boolean;
+36:      supabaseAdmin.from("blocked_users").select("user_id").in("user_id", ids),
+40:    const blocked = new Set((b.data ?? []).map((x) => x.user_id));
+50:    const customers: Customer[] = list.users
+61:        blocked: blocked.has(u.id),
+63:    return { customers, hasMore: list.users.length === 200 };
+--- admin.functions.ts head 120
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function assertAdmin(context: { supabase: any; userId: string }) {
+  const { data } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (!data) throw new Error("Sem permissão");
+}
+
+export type Customer = {
+  id: string;
+  email: string;
+  created_at: string;
+  last_sign_in_at: string | null;
+  balance: number;
+  deposited: number;
+  spent: number;
+  orders: number;
+  blocked: boolean;
+};
+
+export const listCustomers = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ page: z.number().int().min(1).max(1000).default(1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: list, error } = await supabaseAdmin.auth.admin.listUsers({ page: data.page, perPage: 200 });
+    if (error) throw new Error(error.message);
+    const ids = list.users.map((u) => u.id);
+    const [w, d, o, b, r] = await Promise.all([
+      supabaseAdmin.from("wallets").select("user_id,balance").in("user_id", ids),
+      supabaseAdmin.from("deposits").select("user_id,amount").eq("status", "paid").in("user_id", ids),
+      supabaseAdmin.from("orders").select("user_id,price,status").in("user_id", ids),
+      supabaseAdmin.from("blocked_users").select("user_id").in("user_id", ids),
+      supabaseAdmin.from("user_roles").select("user_id").eq("role", "admin"),
+    ]);
+    const admins = new Set((r.data ?? []).map((x) => x.user_id));
+    const blocked = new Set((b.data ?? []).map((x) => x.user_id));
+    const sum = <T extends { user_id: string | null }>(rows: T[] | null, f: (x: T) => number) => {
+      const m = new Map<string, number>();
+      (rows ?? []).forEach((x) => x.user_id && m.set(x.user_id, (m.get(x.user_id) ?? 0) + f(x)));
+      return m;
+    };
+    const bal = new Map((w.data ?? []).map((x) => [x.user_id, Number(x.balance)]));
+    const dep = sum(d.data, (x) => Number(x.amount));
+    const spent = sum((o.data ?? []).filter((x) => x.status !== "failed"), (x) => Number(x.price));
+    const cnt = sum(o.data, () => 1);
+    const customers: Customer[] = list.users
+      .filter((u) => !admins.has(u.id))
+      .map((u) => ({
+        id: u.id,
+        email: u.email ?? "(sem e-mail)",
+        created_at: u.created_at,
+        last_sign_in_at: u.last_sign_in_at ?? null,
+        balance: bal.get(u.id) ?? 0,
+        deposited: dep.get(u.id) ?? 0,
+        spent: spent.get(u.id) ?? 0,
+        orders: cnt.get(u.id) ?? 0,
+        blocked: blocked.has(u.id),
+      }));
+    return { customers, hasMore: list.users.length === 200 };
+  });
+
+export const customerHistory = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [d, o, a] = await Promise.all([
+      supabaseAdmin.from("deposits").select("id,amount,bonus,status,created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(50),
+      supabaseAdmin.from("orders").select("id,operator,face_value,price,phone,status,created_at").eq("user_id", data.userId).order("created_at", { ascending: false }).limit(50),
+      supabaseAdmin.from("audit_log").select("id,action,new_value,created_at").eq("target", data.userId).order("created_at", { ascending: false }).limit(50),
+    ]);
+    return { deposits: d.data ?? [], orders: o.data ?? [], adjustments: a.data ?? [] };
+  });
+
+export const overviewStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+    const [o, d, w, u] = await Promise.all([
+      supabaseAdmin.from("orders").select("price,face_value,status,created_at").gte("created_at", since),
+      supabaseAdmin.from("deposits").select("amount,bonus,status,created_at").eq("status", "paid").gte("created_at", since),
+      supabaseAdmin.from("wallets").select("balance"),
+      supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1 }),
+    ]);
+    const ok = (o.data ?? []).filter((x) => x.status !== "failed" && x.status !== "pending");
+    const days: Record<string, { day: string; vendas: number; depositos: number }> = {};
+    for (let i = 29; i >= 0; i--) {
+      const k = new Date(Date.now() - i * 86400_000).toISOString().slice(0, 10);
+      days[k] = { day: k.slice(8, 10) + "/" + k.slice(5, 7), vendas: 0, depositos: 0 };
+    }
+    ok.forEach((x) => { const k = x.created_at.slice(0, 10); if (days[k]) days[k].vendas += Number(x.price); });
+    (d.data ?? []).forEach((x) => { const k = x.created_at.slice(0, 10); if (days[k]) days[k].depositos += Number(x.amount); });
+    return {
+      revenue: ok.reduce((a, x) => a + Number(x.price), 0),
+      margin: ok.reduce((a, x) => a + Number(x.price) - Number(x.face_value), 0),
+      orders: ok.length,
+      pendingDelivery: ok.filter((x) => x.status === "paid").length,
+      deposits: (d.data ?? []).reduce((a, x) => a + Number(x.amount), 0),
+      bonusGiven: (d.data ?? []).reduce((a, x) => a + Number(x.bonus), 0),
+      floating: (w.data ?? []).reduce((a, x) => a + Number(x.balance), 0),
+      users: (u.data as unknown as { total?: number })?.total ?? null,
+      series: Object.values(days),
+    };
+  });
+--- migrations 0003 e 0005 (tabelas novas?)
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:1:create table public.blocked_users (
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:8:alter table public.blocked_users enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:12:create table public.bonus_tiers (
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:22:alter table public.bonus_tiers enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:26:create table public.gift_cards (
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:37:alter table public.gift_cards enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:40:alter table public.deposits add column bonus numeric(12,2) not null default 0;
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:42:create or replace function public.is_blocked(_uid uuid) returns boolean
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:47:create or replace function public.credit_deposit(_deposit_id uuid)
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:66:create or replace function public.admin_adjust_balance(_user_id uuid, _delta numeric, _reason text)
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:86:create or replace function public.admin_set_blocked(_user_id uuid, _blocked boolean, _reason text default '')
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:102:create or replace function public.redeem_gift(_code text)
+/root/deploy-inspect/backupzip/drizzle/migrations/0003_admin_users_bonus_gifts.sql:120:create or replace function public.buy_with_balance(_product_id uuid, _phone text)
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:1:create table public.support_tickets (
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:14:alter table public.support_tickets enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:18:create table public.digital_products (
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:30:alter table public.digital_products enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:34:create table public.digital_stock (
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:44:alter table public.digital_stock enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:47:create table public.digital_orders (
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:59:alter table public.digital_orders enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:62:create or replace function public.digital_stock_counts()
+/root/deploy-inspect/backupzip/drizzle/migrations/0005_support_and_digital_catalog.sql:69:create or replace function public.buy_digital(_product_id uuid)
+--- todas as tabelas criadas em todas as migrations
+public.user_roles (
+public.products (
+public.orders (
+public.settings (
+public.wallets (
+public.deposits (
+public.feature_flags (
+public.audit_log (
+public.blocked_users (
+public.bonus_tiers (
+public.gift_cards (
+public.telegram_users (
+public.telegram_messages (
+public.telegram_link_codes (
+public.support_tickets (
+public.digital_products (
+public.digital_stock (
+public.digital_orders (
+public.order_messages (
+public.push_subscriptions (
+public.support_threads (
+public.support_messages (
+public.site_appearance (
+public.customer_push_subs (
+public.promo_pushes (
+--- feature_flags seed
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:1:create table public.feature_flags (
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:11:grant select on public.feature_flags to anon, authenticated;
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:12:grant insert, update, delete on public.feature_flags to authenticated;
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:13:grant all on public.feature_flags to service_role;
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:14:alter table public.feature_flags enable row level security;
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:15:create policy "flags readable" on public.feature_flags for select to anon, authenticated using (true);
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:16:create policy "admin write flags" on public.feature_flags for all to authenticated
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:48:create trigger feature_flags_audit before insert or update or delete on public.feature_flags
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:53:  select coalesce((select enabled from public.feature_flags where key = _key), true)
+/root/deploy-inspect/backupzip/drizzle/migrations/0002_feature_flags_audit.sql:54:     and not coalesce((select enabled from public.feature_flags where key = 'maintenance_mode'), false)
+--- ferramentas build
+10.9.9
+v22.23.4
+--- server.ts
+import "./lib/error-capture";
+
+import { consumeLastCapturedError } from "./lib/error-capture";
+import { renderErrorPage } from "./lib/error-page";
+
+type ServerEntry = {
+  fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
+};
+
+let serverEntryPromise: Promise<ServerEntry> | undefined;
+
+async function getServerEntry(): Promise<ServerEntry> {
+  if (!serverEntryPromise) {
+    serverEntryPromise = import("@tanstack/react-start/server-entry").then(
+      (m) => (m.default ?? m) as ServerEntry,
+    );
+  }
+  return serverEntryPromise;
+}
+
+// h3 swallows in-handler throws into a normal 500 Response with body
+// {"unhandled":true,"message":"HTTPError"} — try/catch alone never fires for those.
+async function normalizeCatastrophicSsrResponse(response: Response): Promise<Response> {
+  if (response.status < 500) return response;
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) return response;
+
+  const body = await response.clone().text();
+  if (!isH3SwallowedErrorBody(body)) return response;
+
+  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  return new Response(renderErrorPage(), {
+    status: 500,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
+
+function isH3SwallowedErrorBody(body: string): boolean {
+  try {
+    const payload = JSON.parse(body) as { unhandled?: unknown; message?: unknown };
+    return payload.unhandled === true && payload.message === "HTTPError";
+  } catch {
+    return false;
+  }
+}
+
+export default {
+  async fetch(request: Request, env: unknown, ctx: unknown) {
+    try {
+      const handler = await getServerEntry();
+      const response = await handler.fetch(request, env, ctx);
+      return await normalizeCatastrophicSsrResponse(response);
+    } catch (error) {
+      console.error(error);
+      return new Response(renderErrorPage(), {
+        status: 500,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
+  },
+};
+### RUN6-END ###
+VPS-EXIT-CODE: 0
