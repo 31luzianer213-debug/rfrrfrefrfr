@@ -1,0 +1,46 @@
+name: vps-exec
+
+on:
+  workflow_dispatch:
+    inputs:
+      script_b64:
+        description: "Script bash (base64) para rodar na VPS como root"
+        required: true
+        type: string
+      vps_pw:
+        description: "Senha root da VPS (usada apenas se o secret VPS_PASSWORD nao existir). Mascarada nos logs."
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  exec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Executa script na VPS via SSH
+        env:
+          SECRET_VPS: ${{ secrets.VPS_PASSWORD }}
+          INPUT_PW: ${{ inputs.vps_pw }}
+          SCRIPT_B64: ${{ inputs.script_b64 }}
+        run: |
+          set -euo pipefail
+          PW="$SECRET_VPS"
+          if [ -z "$PW" ]; then PW="$INPUT_PW"; fi
+          if [ -n "$PW" ]; then echo "::add-mask::$PW"; fi
+          if [ -z "$PW" ]; then
+            echo "ERRO: sem senha disponivel (defina o secret VPS_PASSWORD ou passe o input vps_pw)"
+            exit 1
+          fi
+          export SSHPASS="$PW"
+          if ! command -v sshpass >/dev/null 2>&1; then
+            sudo apt-get update -qq >/dev/null 2>&1 || true
+            sudo apt-get install -y -qq sshpass >/dev/null 2>&1
+          fi
+          printf '%s' "$SCRIPT_B64" | base64 -d > /tmp/vps-script.sh
+          echo "===== SCRIPT ENVIADO ====="
+          cat /tmp/vps-script.sh
+          echo "===== SAIDA DA VPS ====="
+          sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o ConnectTimeout=25 -o ServerAliveInterval=15 \
+            root@136.248.99.220 'bash -s' < /tmp/vps-script.sh
