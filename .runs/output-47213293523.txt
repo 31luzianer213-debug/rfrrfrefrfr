@@ -1,0 +1,56 @@
+VPS-EXEC started at Thu Dec  3 22:03:34 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUN5-START ###"
+echo "--- /root/.pm2 existe?"
+ls /root/.pm2/ 2>/dev/null | head -15
+echo "--- pm2 apps atuais"
+pm2 list 2>/dev/null || echo "pm2 nao rodando"
+echo "--- nomes de chaves SUPABASE no dump.pm2 (nomes apenas)"
+if [ -f /root/.pm2/dump.pm2 ]; then
+  grep -o "SUPABASE_[A-Z_]*" /root/.pm2/dump.pm2 | sort -u
+  python3 - <<'PYEOF'
+import json
+try:
+    d=json.load(open('/root/.pm2/dump.pm2'))
+except Exception as e:
+    print("dump parse:", e); raise SystemExit
+apps = d if isinstance(d, list) else []
+for a in apps:
+    name=(a.get('name') or a.get('pm_exec_path','?'))
+    env=a.get('pm2_env',{}).get('env',{}) if isinstance(a.get('pm2_env'),dict) else {}
+    hits={k:v for k,v in env.items() if k.startswith('SUPABASE') or k.startswith('VITE_SUPABASE')}
+    if hits:
+        print("app:", name, "| chaves:", sorted(hits.keys()))
+        if 'SUPABASE_SERVICE_ROLE_KEY' in hits:
+            open('/root/deploy-inspect/vps-env-extra','a').write("SUPABASE_SERVICE_ROLE_KEY=%s\n" % hits['SUPABASE_SERVICE_ROLE_KEY'])
+            print("  -> SERVICE_ROLE ENCONTRADA e salva em /root/deploy-inspect/vps-env-extra (nao impressa)")
+PYEOF
+else
+  echo "sem dump.pm2"
+fi
+echo "--- logs pm2 do vivogigas (erros de env?)"
+ls /root/.pm2/logs/ 2>/dev/null | head -20
+grep -l "SUPABASE_SERVICE_ROLE" /root/.pm2/logs/*.log 2>/dev/null | head -5
+echo "--- resto do sistema: procura por qualquer .env com service role em todo o disco (arquivos apenas, sem conteudo)"
+grep -rln "SUPABASE_SERVICE_ROLE_KEY" /opt /srv /home /var/www /root/.pm2 /tmp 2>/dev/null | grep -v deploy-inspect | head -10 || echo "nada encontrado"
+chmod 600 /root/deploy-inspect/vps-env-extra 2>/dev/null || true
+echo "### RUN5-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN5-START ###
+--- /root/.pm2 existe?
+--- pm2 apps atuais
+pm2 nao rodando
+--- nomes de chaves SUPABASE no dump.pm2 (nomes apenas)
+sem dump.pm2
+--- logs pm2 do vivogigas (erros de env?)
+--- resto do sistema: procura por qualquer .env com service role em todo o disco (arquivos apenas, sem conteudo)
+### RUN5-END ###
+VPS-EXIT-CODE: 0
