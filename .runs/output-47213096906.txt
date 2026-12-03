@@ -1,0 +1,60 @@
+VPS-EXEC started at Thu Dec  3 22:02:30 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUN4-START ###"
+echo "--- /opt/vivogigas existe?"
+ls -la /opt/vivogigas/ 2>/dev/null | head -30
+echo "--- .env dele: nomes de chaves + tem SERVICE_ROLE?"
+if [ -f /opt/vivogigas/.env ]; then
+  sed -E 's/=.*/=<presente>/' /opt/vivogigas/.env
+  grep -c "SUPABASE_SERVICE_ROLE_KEY" /opt/vivogigas/.env
+else
+  echo "sem /opt/vivogigas/.env"
+fi
+echo "--- tem build .output?"
+ls /opt/vivogigas/.output/server/index.mjs 2>/dev/null && echo "BUILD PRESENTE" || echo "sem build"
+echo "--- outros lugares"
+ls -d /tmp/opencode/vivogigas-new 2>/dev/null && ls /tmp/opencode/vivogigas-new | head
+grep -rln "SUPABASE_SERVICE_ROLE" /opt /tmp/opencode 2>/dev/null | head -10
+echo "### teste supabase 401: variantes de header ###"
+cd /root/deploy-inspect/backupzip && python3 - <<'PYEOF'
+import json, urllib.request
+env={}
+for line in open('.env'):
+    line=line.strip()
+    if not line or '=' not in line: continue
+    k,v=line.split('=',1); env[k]=v.strip().strip('"').strip("'")
+url=env['SUPABASE_URL']; pub=env['SUPABASE_PUBLISHABLE_KEY']; pid=env.get('SUPABASE_PROJECT_ID','')
+print("key prefixo:", pub[:14]+"...", "| project_id:", pid)
+def t(nome, headers):
+    try:
+        req=urllib.request.Request(url+'/auth/v1/health', headers=headers)
+        r=urllib.request.urlopen(req, timeout=15)
+        print(nome, "->", r.status, r.read(80))
+    except Exception as e:
+        print(nome, "-> ERRO", repr(e)[:120])
+t("apikey+auth", {'apikey':pub,'Authorization':'Bearer '+pub})
+t("so apikey", {'apikey':pub})
+PYEOF
+echo "### RUN4-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN4-START ###
+--- /opt/vivogigas existe?
+--- .env dele: nomes de chaves + tem SERVICE_ROLE?
+sem /opt/vivogigas/.env
+--- tem build .output?
+sem build
+--- outros lugares
+### teste supabase 401: variantes de header ###
+key prefixo: sb_publishable... | project_id: xktcvqibkwjsofjsznsj
+apikey+auth -> 200 b'{"version":"v2.199.0","name":"GoTrue","description":"GoTrue is a user registrati'
+so apikey -> 200 b'{"version":"v2.199.0","name":"GoTrue","description":"GoTrue is a user registrati'
+### RUN4-END ###
+VPS-EXIT-CODE: 0
