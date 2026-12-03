@@ -13,23 +13,34 @@ on:
         default: ""
         type: string
 
+permissions:
+  contents: write
+
 jobs:
   exec:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
       - name: Executa script na VPS via SSH
+        id: vps
+        continue-on-error: true
         env:
           SECRET_VPS: ${{ secrets.VPS_PASSWORD }}
           INPUT_PW: ${{ inputs.vps_pw }}
           SCRIPT_B64: ${{ inputs.script_b64 }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           PW="$SECRET_VPS"
           if [ -z "$PW" ]; then PW="$INPUT_PW"; fi
           if [ -n "$PW" ]; then echo "::add-mask::$PW"; fi
+          echo "VPS-EXEC started at $(date -u)" | tee /tmp/vps-output.txt
           if [ -z "$PW" ]; then
-            echo "ERRO: sem senha disponivel (defina o secret VPS_PASSWORD ou passe o input vps_pw)"
+            echo "ERRO: sem senha (defina secret VPS_PASSWORD ou passe input vps_pw)" | tee -a /tmp/vps-output.txt
             exit 1
           fi
           export SSHPASS="$PW"
@@ -38,9 +49,32 @@ jobs:
             sudo apt-get install -y -qq sshpass >/dev/null 2>&1
           fi
           printf '%s' "$SCRIPT_B64" | base64 -d > /tmp/vps-script.sh
-          echo "===== SCRIPT ENVIADO ====="
-          cat /tmp/vps-script.sh
-          echo "===== SAIDA DA VPS ====="
+          echo "===== SCRIPT ENVIADO =====" | tee -a /tmp/vps-output.txt
+          cat /tmp/vps-script.sh | tee -a /tmp/vps-output.txt
+          echo "===== SAIDA DA VPS =====" | tee -a /tmp/vps-output.txt
+          set +e
           sshpass -e ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
             -o ConnectTimeout=25 -o ServerAliveInterval=15 \
-            root@136.248.99.220 'bash -s' < /tmp/vps-script.sh
+            root@136.248.99.220 'bash -s' < /tmp/vps-script.sh >> /tmp/vps-output.txt 2>&1
+          RC=$?
+          set -e
+          echo "VPS-EXIT-CODE: $RC" | tee -a /tmp/vps-output.txt
+          cat /tmp/vps-output.txt
+          exit $RC
+
+      - name: Salva saida no repositorio
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          OUTFILE=".runs/output-${{ github.run_id }}.txt"
+          mkdir -p .runs
+          if [ -f /tmp/vps-output.txt ]; then cp /tmp/vps-output.txt "$OUTFILE"; else echo "(sem output)" > "$OUTFILE"; fi
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
+          git add "$OUTFILE"
+          git commit -q -m "vps-exec: output do run ${{ github.run_id }} (vps-exit: $(grep -o 'VPS-EXIT-CODE: .*' "$OUTFILE" | tail -1 || echo '?'))" || echo "nada a commitar"
+          git push origin HEAD:"${{ github.ref }}" || { git pull --rebase -q origin "${{ github.ref }}" && git push origin HEAD:"${{ github.ref }}"; }
+          echo "output salvo em $OUTFILE"
