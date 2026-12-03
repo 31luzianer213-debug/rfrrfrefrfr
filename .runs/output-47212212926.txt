@@ -1,0 +1,19 @@
+VPS-EXEC started at Thu Dec  3 21:57:43 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+echo "### KEYTEST-OK ###"
+hostname; whoami; date -u '+%Y-%m-%d %H:%M:%S UTC'
+echo "### END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### KEYTEST-OK ###
+instance-20260117-0116
+root
+2026-12-03 21:57:46 UTC
+### END ###
+VPS-EXIT-CODE: 0
