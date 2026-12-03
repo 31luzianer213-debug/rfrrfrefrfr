@@ -1,0 +1,363 @@
+VPS-EXEC started at Thu Dec  3 22:00:28 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+B=/root/deploy-inspect/backupzip
+echo "### RUN2-START ###"
+echo "--- .env: tem SERVICE_ROLE?"
+grep -c "SERVICE_ROLE" $B/.env || echo "NAO TEM SERVICE_ROLE no .env do backup"
+echo "--- schema.ts (primeiras 250 linhas)"
+head -250 $B/drizzle/schema.ts
+echo "--- start.ts"
+cat $B/src/start.ts
+echo "--- usos de google/lovable auth em todo o src"
+grep -rn "signInWithOAuth\|lovable.auth\|lovable/index\|integrations/lovable" $B/src --include=*.tsx --include=*.ts | grep -v "^Binary" | head -30
+echo "--- config vite"
+ls $B/vite.config.* 2>/dev/null; cat $B/vite.config.* 2>/dev/null | head -60
+echo "--- lista src/lib"
+ls $B/src/lib/
+echo "--- migration 0000 (cabecalho: tabelas)"
+head -80 $B/drizzle/migrations/0000_recargas_core.sql
+echo "--- migration 0001 wallet"
+head -40 $B/drizzle/migrations/0001_wallet_balance.sql
+echo "--- AGENTS.md (primeiras 60 linhas)"
+head -60 $B/AGENTS.md
+echo "### PARTE 2: caca ao env anterior na VPS ###"
+echo "--- backup-limpeza tgz (lista)"
+tar -tzf /root/backup-limpeza-20261203-134013.tgz | head -40
+echo "--- backup-dominio (arvore)"
+find /root/backup-dominio -maxdepth 3 | head -50
+echo "--- procura .env por /root (nomes apenas)"
+find /root -maxdepth 4 -name ".env*" -not -path "*/deploy-inspect/*" 2>/dev/null
+echo "### PARTE 3: supabase vivo? (so nomes de tabelas via OpenAPI) ###"
+cd $B && python3 - <<'PYEOF'
+import os, json, urllib.request
+url = None; key = None
+for line in open('.env'):
+    line=line.strip()
+    if line.startswith('SUPABASE_URL='): url=line.split('=',1)[1]
+    if line.startswith('SUPABASE_PUBLISHABLE_KEY='): key=line.split('=',1)[1]
+print("supabase host:", url.split('//')[1] if url else None)
+try:
+    req = urllib.request.Request(url+'/rest/v1/', headers={'apikey': key, 'Authorization': 'Bearer '+key})
+    spec = json.load(urllib.request.urlopen(req, timeout=20))
+    paths = [p for p in spec.get('paths', {}) if not p.startswith('/rpc') and p != '/']
+    print("tabelas visiveis:", len(paths))
+    for p in sorted(paths): print("  ", p)
+except Exception as e:
+    print("ERRO supabase:", repr(e))
+PYEOF
+echo "### RUN2-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN2-START ###
+--- .env: tem SERVICE_ROLE?
+0
+NAO TEM SERVICE_ROLE no .env do backup
+--- schema.ts (primeiras 250 linhas)
+// auto-generated and intentionally left blank, do not edit
+--- start.ts
+import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
+
+import { renderErrorPage } from "./lib/error-page";
+import { attachSupabaseAuth } from "@/integrations/supabase/auth-attacher";
+
+const errorMiddleware = createMiddleware().server(async ({ next }) => {
+  try {
+    return await next();
+  } catch (error) {
+    if (error != null && typeof error === "object" && "statusCode" in error) {
+      throw error;
+    }
+    console.error(error);
+    return new Response(renderErrorPage(), {
+      status: 500,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+});
+
+// Start installs this automatically when src/start.ts is absent; defining the
+// file opts out, so re-add it explicitly to keep server functions protected
+// from cross-site requests.
+const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === "serverFn",
+});
+
+export const startInstance = createStart(() => ({
+  functionMiddleware: [attachSupabaseAuth],
+  requestMiddleware: [errorMiddleware, csrfMiddleware],
+}));
+--- usos de google/lovable auth em todo o src
+/root/deploy-inspect/backupzip/src/integrations/lovable/index.ts:15:    signInWithOAuth: async (provider: OAuthProvider, opts?: SignInOptions) => {
+/root/deploy-inspect/backupzip/src/integrations/lovable/index.ts:16:      const result = await lovableAuth.signInWithOAuth(provider, {
+/root/deploy-inspect/backupzip/src/routes/entrar.tsx:5:import { lovable } from "@/integrations/lovable/index";
+/root/deploy-inspect/backupzip/src/routes/entrar.tsx:51:    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/entrar` });
+--- config vite
+/root/deploy-inspect/backupzip/vite.config.ts
+// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
+// or the app will break with duplicate plugins:
+//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
+//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
+//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
+// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+export default defineConfig({
+  tanstackStart: {
+    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
+    // nitro/vite builds from this
+    server: { entry: "server" },
+  },
+});
+--- lista src/lib
+admin.functions.ts
+appearance.ts
+catalog-images.functions.ts
+cpf.ts
+customer-push.functions.ts
+deposit.server.ts
+error-capture.ts
+error-page.ts
+lovable-error-reporting.ts
+mistic.server.ts
+order-chat.functions.ts
+orders.functions.ts
+product-images.ts
+push.functions.ts
+sign-out.ts
+support-media.tsx
+support.functions.ts
+telegram.functions.ts
+telegram.server.ts
+utils.ts
+wallet.functions.ts
+webpush.server.ts
+--- migration 0000 (cabecalho: tabelas)
+create type public.app_role as enum ('admin','user');
+create table public.user_roles (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade not null,
+  role app_role not null,
+  unique (user_id, role)
+);
+grant select on public.user_roles to authenticated;
+grant all on public.user_roles to service_role;
+alter table public.user_roles enable row level security;
+create or replace function public.has_role(_user_id uuid, _role app_role)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where user_id = _user_id and role = _role)
+$$;
+create policy "own roles" on public.user_roles for select to authenticated using (user_id = auth.uid());
+
+-- first user to sign up becomes admin
+create or replace function public.grant_first_admin()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.user_roles where role = 'admin') then
+    insert into public.user_roles(user_id, role) values (new.id, 'admin');
+  end if;
+  return new;
+end $$;
+create trigger on_auth_user_first_admin after insert on auth.users
+for each row execute function public.grant_first_admin();
+
+create table public.products (
+  id uuid primary key default gen_random_uuid(),
+  operator text not null check (operator in ('TIM','VIVO','CLARO')),
+  face_value numeric(10,2) not null,
+  price numeric(10,2) not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+grant select on public.products to anon, authenticated;
+grant insert, update, delete on public.products to authenticated;
+grant all on public.products to service_role;
+alter table public.products enable row level security;
+create policy "public read active" on public.products for select to anon, authenticated using (active or public.has_role(auth.uid(),'admin'));
+create policy "admin write" on public.products for all to authenticated using (public.has_role(auth.uid(),'admin')) with check (public.has_role(auth.uid(),'admin'));
+
+create table public.orders (
+  id uuid primary key default gen_random_uuid(),
+  customer_name text not null,
+  customer_cpf text not null,
+  phone text not null,
+  operator text not null,
+  face_value numeric(10,2) not null,
+  price numeric(10,2) not null,
+  status text not null default 'pending' check (status in ('pending','paid','failed','delivered')),
+  source text not null default 'site',
+  mistic_tx_id text,
+  copy_paste text,
+  qr_base64 text,
+  created_at timestamptz not null default now()
+);
+grant select, update on public.orders to authenticated;
+grant all on public.orders to service_role;
+alter table public.orders enable row level security;
+create policy "admin read" on public.orders for select to authenticated using (public.has_role(auth.uid(),'admin'));
+create policy "admin update" on public.orders for update to authenticated using (public.has_role(auth.uid(),'admin'));
+
+create table public.settings (
+  key text primary key,
+  value text not null default '',
+  updated_at timestamptz not null default now()
+);
+grant select, insert, update, delete on public.settings to authenticated;
+grant all on public.settings to service_role;
+alter table public.settings enable row level security;
+create policy "admin all" on public.settings for all to authenticated using (public.has_role(auth.uid(),'admin')) with check (public.has_role(auth.uid(),'admin'));
+
+insert into public.products (operator, face_value, price) values
+('TIM',20,20),('TIM',30,30),('TIM',50,50),
+('VIVO',20,20),('VIVO',30,30),('VIVO',50,50),
+('CLARO',20,20),('CLARO',30,30),('CLARO',50,50);--- migration 0001 wallet
+create table public.wallets (
+  user_id uuid primary key,
+  balance numeric(12,2) not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+grant select on public.wallets to authenticated;
+grant all on public.wallets to service_role;
+alter table public.wallets enable row level security;
+create policy "own wallet" on public.wallets for select to authenticated using (user_id = auth.uid());
+create policy "admin wallets" on public.wallets for select to authenticated using (public.has_role(auth.uid(),'admin'));
+
+create table public.deposits (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null,
+  amount numeric(12,2) not null check (amount >= 5 and amount <= 1000),
+  status text not null default 'pending',
+  payer_name text not null,
+  payer_cpf text not null,
+  mistic_tx_id text,
+  copy_paste text,
+  qr_base64 text,
+  created_at timestamptz not null default now()
+);
+create index deposits_user_idx on public.deposits(user_id, created_at desc);
+grant select on public.deposits to authenticated;
+grant all on public.deposits to service_role;
+alter table public.deposits enable row level security;
+create policy "own deposits" on public.deposits for select to authenticated using (user_id = auth.uid());
+create policy "admin deposits" on public.deposits for select to authenticated using (public.has_role(auth.uid(),'admin'));
+
+alter table public.orders add column user_id uuid;
+create index orders_user_idx on public.orders(user_id, created_at desc);
+create policy "own orders" on public.orders for select to authenticated using (user_id = auth.uid());
+
+create or replace function public.credit_deposit(_deposit_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare d public.deposits;
+begin
+  update public.deposits set status = 'paid' where id = _deposit_id and status = 'pending' returning * into d;
+  if not found then return false; end if;
+--- AGENTS.md (primeiras 60 linhas)
+<!-- LOVABLE:BEGIN -->
+> [!IMPORTANT]
+> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
+> published git history — force pushing, or rebasing/amending/squashing commits
+> that are already pushed — as it rewrites history on Lovable's side and the
+> user will likely lose their project history.
+>
+> Commits you push to the connected branch sync back to Lovable and show up in
+> the editor, so keep the branch in a working state.
+<!-- LOVABLE:END -->
+- Wallet balance changes only via security-definer SQL functions (credit_deposit for service role, buy_with_balance for users); clients never write wallets directly, so balance can't be forged.
+- Every feature must be registered in public.feature_flags (seed in its migration) and gated in UI (useFeature/FeatureGate) AND backend (public.feature_enabled() in SQL fns or server fns); maintenance_mode overrides all flags except /admin.
+- Telegram bot: token/config live in public.settings (admin-only), set from /admin; webhook at /api/public/telegram/webhook verifies a per-token secret header; bot logic in src/lib/telegram.server.ts and buys via service-role-only bot_buy. Why: owner configures everything from the site, no connector.
+- Pix deposit creation/checking lives in src/lib/deposit.server.ts and is shared by site and bot. Why: identical limits in both channels.
+- Digital catalog: stock lines live in admin-only digital_stock; customers buy only via security-definer buy_digital (locks one unsold row, debits wallet, copies content into their digital_orders). Why: delivered content is never readable before purchase.
+- Support is site-only: customers chat on /suporte via security-definer support_send (one open support_threads row per user, flag site_support); admin answers in /admin Suporte via admin_support_reply/support_close and the bot only links to /suporte (support_tickets is legacy). Why: owner wants support on the site with account context.
+- Product photos: private bucket product-images (public buckets are blocked by workspace); digital_products.image_url stores the storage path and pages show signed URLs via src/lib/product-images.ts. Why: works without public buckets; only admins upload.
+- Hand-delivered products: digital_products.delivery_mode='manual' skips stock; buy_digital creates a pending order plus a system message in order_messages; chat writes only via send_order_message, finishing/refund only via admin_finish_order (gated by flag order_chat). Why: the wallet and messages can't be forged by clients.
+- Admin app: /admin is an installable app (public/admin.webmanifest, scope /admin) with live alerts from realtime in src/components/admin/admin-app.tsx; public/admin-sw.js only shows notifications (no fetch/cache) and is never registered in preview/iframe. Background alerts: DB triggers call admin_push_event (pg_net) -> /api/public/push/notify (X-Push-Secret from settings) -> src/lib/webpush.server.ts (WebCrypto VAPID/aes128gcm, Worker-safe) to rows in push_subscriptions; flag admin_push. Why: alerts without risking stale cached pages and without Node-only libraries.
+- Recharge SMS code: admin asks via admin_request_sms (max 3 per paid order, flag recharge_sms); customer answers via submit_sms_code from /pedido/$id or by replying digits to the bot. Why: limit and state enforced in the database.
+- Recharges flagged products.requires_sms copy the flag onto orders via insert trigger; only those orders accept admin_request_sms. Why: covers site, wallet and bot purchases without touching each buy function.
+- Recharge receipts: orders.paid_at/delivered_at are set by DB triggers on status change; the site receipt (src/components/recharge-receipt.tsx, PNG via canvas) and the bot's delivery message read them. Why: one source of truth for receipt times.
+- Telegram bot never sells or creates Pix: buy/deposit buttons and old flows redirect to the site (telegram_site_url); bot only shows balance/orders, SMS codes, support and notices. Why: owner wants all purchases on the site.
+- Site look is data: single row public.site_appearance (anon-readable, admin-updatable) is turned into CSS variables by appearanceCss in src/lib/appearance.ts and injected by SiteTheme in __root (flag site_customize); logo is a resized data URL in that row. Why: owner restyles everything from /admin without deploys or public buckets.
+- Customer app: dynamic /manifest.webmanifest (scope /) plus notification-only public/push-sw.js, never registered in preview/iframe; anonymous devices live in customer_push_subs (service-role only) and promos go out via sendPromo -> sendToCustomers (flag customer_app). Why: promotions reach installed customers with the same Worker-safe web push used by the admin app.
+- Support attachments: customers upload photos/audio to private bucket support-media under `<uid>/...` and post them only via security-definer support_send_media (checks owner folder and file existence); pages show signed URLs via src/lib/support-media.tsx. Why: files stay private to the customer and admins.
+- Mistic Pay uses Authorization: Basic (pk_/sk_) in src/lib/mistic.server.ts; webhook /api/public/mistic/webhook checks a URL secret and re-verifies status via API, never trusting the body. Why: Mistic webhooks are unsigned.
+- CPFs are never stored: sent only to Mistic Pay at Pix creation; DB triggers blank payer_cpf/customer_cpf on every write. Why: owner forbids keeping any CPF.
+### PARTE 2: caca ao env anterior na VPS ###
+--- backup-limpeza tgz (lista)
+backup-limpeza-20261203-134013/
+backup-limpeza-20261203-134013/pm2-root.service
+backup-limpeza-20261203-134013/containers.txt
+backup-limpeza-20261203-134013/ssl-orbita/
+backup-limpeza-20261203-134013/ssl-orbita/vivogigas.shop/
+backup-limpeza-20261203-134013/ssl-orbita/vivogigas.shop/privkey.pem
+backup-limpeza-20261203-134013/ssl-orbita/vivogigas.shop/fullchain.pem
+backup-limpeza-20261203-134013/brecho-api.service
+backup-limpeza-20261203-134013/brecho-backup.service
+backup-limpeza-20261203-134013/placar.service
+backup-limpeza-20261203-134013/pm2.json
+backup-limpeza-20261203-134013/nginx/
+backup-limpeza-20261203-134013/nginx/scgi_params
+backup-limpeza-20261203-134013/nginx/win-utf
+backup-limpeza-20261203-134013/nginx/proxy_params
+backup-limpeza-20261203-134013/nginx/modules-enabled/
+backup-limpeza-20261203-134013/nginx/modules-enabled/50-mod-mail.conf
+backup-limpeza-20261203-134013/nginx/modules-enabled/50-mod-stream.conf
+backup-limpeza-20261203-134013/nginx/modules-enabled/50-mod-http-xslt-filter.conf
+backup-limpeza-20261203-134013/nginx/modules-enabled/50-mod-http-image-filter.conf
+backup-limpeza-20261203-134013/nginx/sites-available/
+backup-limpeza-20261203-134013/nginx/sites-available/azonix5g.conf.backup-20261018T163948Z
+backup-limpeza-20261203-134013/nginx/sites-available/promptforge
+backup-limpeza-20261203-134013/nginx/sites-available/default
+backup-limpeza-20261203-134013/nginx/sites-available/cobrazap
+backup-limpeza-20261203-134013/nginx/sites-available/cobrancas-whatsapp.shop
+backup-limpeza-20261203-134013/nginx/sites-available/azonix5g.shop.save
+backup-limpeza-20261203-134013/nginx/sites-available/li-infinity
+backup-limpeza-20261203-134013/nginx/sites-available/termos-vivo
+backup-limpeza-20261203-134013/nginx/sites-available/orbita-domains.conf
+backup-limpeza-20261203-134013/nginx/sites-available/azonix5g.shop
+backup-limpeza-20261203-134013/nginx/sites-available/cobrancas
+backup-limpeza-20261203-134013/nginx/sites-available/fonelouco
+backup-limpeza-20261203-134013/nginx/sites-available/vivogigas.shop
+backup-limpeza-20261203-134013/nginx/koi-utf
+backup-limpeza-20261203-134013/nginx/fastcgi_params
+backup-limpeza-20261203-134013/nginx/sites-enabled/
+backup-limpeza-20261203-134013/nginx/sites-enabled/cobrancas-whatsapp.shop
+backup-limpeza-20261203-134013/nginx/sites-enabled/li-infinity
+backup-limpeza-20261203-134013/nginx/sites-enabled/termos-vivo
+--- backup-dominio (arvore)
+/root/backup-dominio
+/root/backup-dominio/vivogigas.shop-20261203-100613
+/root/backup-dominio/vivogigas.shop-20261203-100613/pm2.json
+/root/backup-dominio/vivogigas.shop-20261203-100613/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261202-235143
+/root/backup-dominio/vivogigas.shop-20261202-235143/pm2.json
+/root/backup-dominio/vivogigas.shop-20261202-235143/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-173714
+/root/backup-dominio/vivogigas.shop-20261203-173714/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-130922
+/root/backup-dominio/vivogigas.shop-20261203-130922/pm2.json
+/root/backup-dominio/vivogigas.shop-20261203-130922/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-103700
+/root/backup-dominio/vivogigas.shop-20261203-103700/pm2.json
+/root/backup-dominio/vivogigas.shop-20261203-103700/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-151738
+/root/backup-dominio/vivogigas.shop-20261203-151738/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-134237
+/root/backup-dominio/vivogigas.shop-20261203-134237/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-112030
+/root/backup-dominio/vivogigas.shop-20261203-112030/pm2.json
+/root/backup-dominio/vivogigas.shop-20261203-112030/vivogigas.shop
+/root/backup-dominio/vivogigas.shop-20261203-122558
+/root/backup-dominio/vivogigas.shop-20261203-122558/pm2.json
+/root/backup-dominio/vivogigas.shop-20261203-122558/vivogigas.shop
+--- procura .env por /root (nomes apenas)
+/root/evolution/.env
+### PARTE 3: supabase vivo? (so nomes de tabelas via OpenAPI) ###
+supabase host: xktcvqibkwjsofjsznsj.supabase.co"
+ERRO supabase: URLError('unknown url type: "https')
+### RUN2-END ###
+VPS-EXIT-CODE: 0
