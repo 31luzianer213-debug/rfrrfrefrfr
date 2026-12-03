@@ -1,0 +1,14 @@
+VPS-EXEC started at Thu Dec  3 21:48:08 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### PROBE-START ###"
+echo "--- metodos de auth oferecidos pelo sshd:"
+ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 root@136.248.99.220 exit 2>&1 | head -3
+echo "--- fim probe"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+Permission denied, please try again.
+VPS-EXIT-CODE: 5
