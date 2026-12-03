@@ -57,6 +57,9 @@ jobs:
             exit 1
           fi
           command -v sshpass >/dev/null 2>&1 || { sudo apt-get update -qq >/dev/null 2>&1 || true; sudo apt-get install -y -qq sshpass >/dev/null 2>&1; }
+          echo "===== PROBE: metodos de auth do sshd =====" | tee -a /tmp/vps-output.txt
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 root@136.248.99.220 exit 2>&1 | grep -Eo "Permission denied.*" | head -1 | tee -a /tmp/vps-output.txt || true
+          echo "===== fim probe =====" | tee -a /tmp/vps-output.txt
           printf '%s' "$SCRIPT_B64" | base64 -d > /tmp/vps-script.sh
           echo "===== SCRIPT ENVIADO =====" | tee -a /tmp/vps-output.txt
           cat /tmp/vps-script.sh | tee -a /tmp/vps-output.txt
