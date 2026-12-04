@@ -1,0 +1,98 @@
+VPS-EXEC started at Fri Dec  4 03:17:22 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNE-START ###"
+cd /opt/supabase-local
+python3 - <<'PYEOF'
+s = open('docker-compose.yml').read()
+old = "      ANON_KEY: ${ANON_KEY}\n      SERVICE_KEY: ${SERVICE_ROLE_KEY}"
+new = "      ANON_KEY: ${ANON_KEY}\n      SERVICE_KEY: ${SERVICE_ROLE_KEY}\n      PGRST_JWT_SECRET: ${JWT_SECRET}"
+if old in s and "PGRST_JWT_SECRET" not in s:
+    s = s.replace(old, new)
+    open('docker-compose.yml','w').write(s)
+    print("storage: PGRST_JWT_SECRET adicionado")
+else:
+    print("storage: ja tem ou padrao diferente")
+PYEOF
+grep -n "PGRST_JWT" docker-compose.yml
+echo "--- recriando tudo"
+docker compose down 2>&1 | tail -2
+docker compose up -d 2>&1 | tail -4
+echo "--- aguardando 55s pra tudo estabilizar"
+sleep 55
+echo "--- containers"
+docker ps --format '{{.Names}} -> {{.Status}}' | grep supa
+echo "--- health"
+. ./.secrets.env
+echo -n "auth:  "; curl -s -m 8 http://127.0.0.1:8000/auth/v1/health | head -c 130; echo
+echo -n "rest:  "; curl -s -m 8 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" http://127.0.0.1:8000/rest/v1/ | head -c 130; echo
+echo -n "storage-root: "; curl -s -m 8 -o /dev/null -w "HTTP:%{http_code}\n" http://127.0.0.1:8000/storage/v1/
+echo "--- logs dos que nao estao running"
+for c in supa-db supa-auth supa-rest supa-storage supa-realtime supa-kong; do
+  st=$(docker inspect -f '{{.State.Status}}' $c 2>/dev/null || echo "n/a")
+  echo "== $c: $st"
+  if [ "$st" != "running" ]; then docker logs $c 2>&1 | tail -5; fi
+done
+echo "### RUNE-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNE-START ###
+storage: ja tem ou padrao diferente
+51:      PGRST_JWT_SECRET: p36tTWEQhXLi9JjJoY_QgQHCu43hYCEkBGh7uzP_VOO_j18wMtBlBRwJGkt9aohv
+--- recriando tudo
+ Network supabase-local_default  Removing
+ Network supabase-local_default  Removed
+ Container supa-auth  Started
+ Container supa-storage  Started
+ Container supa-kong  Starting
+ Container supa-kong  Started
+--- aguardando 55s pra tudo estabilizar
+--- containers
+supa-kong -> Up 55 seconds (healthy)
+supa-storage -> Restarting (1) 20 seconds ago
+supa-realtime -> Restarting (1) 21 seconds ago
+supa-auth -> Restarting (1) Less than a second ago
+supa-rest -> Restarting (1) Less than a second ago
+supa-db -> Up About a minute (healthy)
+--- health
+auth:  {
+  "message":"name resolution failed",
+  "request_id":"3e73b549a9f6f4090cfff654a78fcb41"
+}
+rest:  {
+  "message":"name resolution failed",
+  "request_id":"804ce95afa1acb4dab1778712b553322"
+}
+storage-root: HTTP:503
+--- logs dos que nao estao running
+== supa-db: running
+== supa-auth: restarting
+{"args":[0.019007286],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:18:02Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: failed SASL auth (FATAL: password authentication failed for user \"supabase_auth_admin\" (SQLSTATE 28P01))","time":"2026-12-04T03:18:02Z"}
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:18:28Z"}
+{"args":[0.010449048],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:18:28Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: failed SASL auth (FATAL: password authentication failed for user \"supabase_auth_admin\" (SQLSTATE 28P01))","time":"2026-12-04T03:18:28Z"}
+== supa-rest: restarting
+04/Dec/2026:03:18:28 +0000: Retrying listening for database notifications in 1 seconds...
+04/Dec/2026:03:18:28 +0000: Failed to query the PostgreSQL version. {"code":"PGRST000","details":"connection to server at \"db\" (172.29.0.2), port 5432 failed: FATAL:  password authentication failed for user \"authenticator\"\n","hint":null,"message":"Database connection error."}
+postgrest: Uncaught exception ghc-internal:GHC.Internal.IO.Exception.SomeAsyncException:
+
+thread killed
+== supa-storage: restarting
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Module.require (node:internal/modules/cjs/loader:1311:19)
+
+Node.js v20.18.1
+== supa-realtime: restarting
+    (elixir 1.17.3) lib/code.ex:572: Code.validated_eval_string/3
+
+Runtime terminating during boot ({#{message=><<101,110,118,105,114,111,110,109,101,110,116,32,118,97,114,105,97,98,108,101,32,83,69,67,82,69,84,95,75,69,89,95,66,65,83,69,32,105,115,32,109,105,115,115,105,110,103,46,10,89,111,117,32,99,97,110,32,103,101,110,101,114,97,116,101,32,111,110,101,32,98,121,32,99,97,108,108,105,110,103,58,32,109,105,120,32,112,104,120,46,103,101,110,46,115,101,99,114,101,116,10>>,'__struct__'=>'Elixir.RuntimeError','__exception__'=>true},[{elixir_eval,'__FILE__',1,[{file,"/app/releases/2.34.2/runtime.exs"},{line,75}]},{elixir,eval_external_handler,3,[{file,"src/elixir.erl"},{line,386},{error_info,#{module=>'Elixir.Exception'}}]},{erl_eval,do_apply,7,[{file,"erl_eval.erl"},{line,904}]},{erl_eval,expr,6,[{file,"erl_eval.erl"},{line,648}]},{erl_eval,exprs,6,[{file,"erl_eval.erl"},{line,271}]},{elixir,eval_forms,4,[{file,"src/elixir.erl"},{line,364}]},{'Elixir.Module.ParallelChecker',verify,1,[{file,"lib/module/parallel_checker.ex"},{line,112}]},{'Elixir.Code',validated_eval_string,3,[
+
+Crash dump is being written to: /tmp/erl_crash.dump...done
+== supa-kong: running
+### RUNE-END ###
+VPS-EXIT-CODE: 0
