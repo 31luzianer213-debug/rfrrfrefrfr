@@ -1,19 +1,30 @@
-node:internal/modules/package_json_reader:331
-  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
-        ^
+[console.error] TypeError: crypto.randomUUID is not a function
+    at http://136.248.99.220:9001/assets/dist-BmZkB7CO.js:1:461
+    at wl (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:95028)
+    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:118213)
+    at Hu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:117986)
+    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:119429
+[console.error] TypeError: crypto.randomUUID is not a function
+    at http://136.248.99.220:9001/assets/dist-BmZkB7CO.js:1:461
+    at wl (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:95028)
+    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:118213)
+    at Hu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:117986)
+    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:119429
+[console.error] TypeError: crypto.randomUUID is not a function
+    at http://136.248.99.220:9001/assets/dist-BmZkB7CO.js:1:461
+    at wl (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:95028)
+    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:118213)
+    at Hu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:117986)
+    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:119429
+[REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/status_site :: net::ERR_NAME_NOT_RESOLVED
+[console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+[REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/registrar_url_site :: net::ERR_NAME_NOT_RESOLVED
+[console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+===== TEXTO VISIVEL =====
+Essa página não carregou
 
-Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright' imported from /tmp/browsertest.mjs
-    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
-    at packageResolve (node:internal/modules/esm/resolve:784:25)
-    at moduleResolve (node:internal/modules/esm/resolve:873:18)
-    at defaultResolve (node:internal/modules/esm/resolve:1006:11)
-    at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
-    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
-    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
-    at #resolve (node:internal/modules/esm/loader:687:17)
-    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
-    at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
-  code: 'ERR_MODULE_NOT_FOUND'
-}
+Algo deu errado do nosso lado. Tente de novo ou volte para a loja.
 
-Node.js v24.22.3
+Tentar de novo
+Voltar para a loja
+===== screenshot salvo =====
