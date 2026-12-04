@@ -1,0 +1,32 @@
+VPS-EXEC started at Fri Dec  4 03:40:44 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNL-START ###"
+cd /opt/recargaja
+echo "--- onde aparece a tela fechado?"
+grep -rn "Voltamos\|FECHADO\|maintenance\|fechad" src --include="*.tsx" --include="*.ts" -i | head -15
+echo "### RUNL-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNL-START ###
+--- onde aparece a tela fechado?
+src/hooks/use-features.tsx:9:/** All flags, kept live via realtime. On read failure the app falls back to "everything on, no maintenance". */
+src/hooks/use-features.tsx:35:  if (!data) return key !== "maintenance_mode";
+src/hooks/use-features.tsx:36:  const maint = false; // loja sempre aberta (banner FECHADO removido a pedido do dono)
+src/hooks/use-features.tsx:37:  if (key === "maintenance_mode") return maint;
+src/routes/__root.tsx:134:function MaintenanceGate({ children }: { children: ReactNode }) {
+src/routes/__root.tsx:137:  const m = data?.["maintenance_mode"];
+src/routes/__root.tsx:144:        <h1 className="mt-3 text-3xl font-extrabold">Voltamos já</h1>
+src/routes/__root.tsx:184:      <MaintenanceGate><Outlet /></MaintenanceGate>
+src/components/admin/admin-app.tsx:145:    if (await subscribePush()) toast.success("Pronto! Os avisos chegam mesmo com o app fechado.");
+src/components/admin/admin-app.tsx:165:      toast.error(`Não foi possível ligar os avisos com o app fechado: ${(e as Error).message}`);
+src/components/admin/admin-app.tsx:194:          {" "}{on ? (push ? "Avisos ligados, mesmo com o app fechado." : canUseWorker() ? "Avisos ligados só com o painel aberto — toque em Ativar avisos de novo para receber com ele fechado." : "Avisos ligados com o painel aberto. Com o app fechado só funciona no site publicado.") : "Ligue os avisos para saber na hora de compras, mensagens e suporte."}
+src/components/admin/admin-app.tsx:200:      {on && !push && canUseWorker() && <Button disabled={busy} onClick={() => subscribePush().then((ok) => ok && toast.success("Avisos com o app fechado ligados."))}><BellRing className="size-4" /> Receber com app fechado</Button>}
+src/components/admin/flags-panel.tsx:31:  const maint = data?.find((f) => f.key === "maintenance_mode");
+src/components/admin/flags-panel.tsx:39:    const list = (data ?? []).filter((f) => f.key !== "maintenance_mode" && (f.name + f.description + f.key).toLowerCase().includes(q.toLowerCase()));
+src/components/admin/flags-panel.tsx:44:    if (f.key === "maintenance_mode" && enabled && !confirm("Fechar a loja para todos os clientes agora?")) return;
+### RUNL-END ###
+VPS-EXIT-CODE: 0
