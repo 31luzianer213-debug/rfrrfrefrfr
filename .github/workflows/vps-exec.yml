@@ -17,6 +17,16 @@ on:
         required: false
         default: ""
         type: string
+      browser_test:
+        description: "Se '1', abre navegador real (Playwright) no site antes/depois"
+        required: false
+        default: ""
+        type: string
+      browser_url:
+        description: "URL alvo do teste de navegador"
+        required: false
+        default: "http://136.248.99.220:9001"
+        type: string
 
 permissions:
   contents: write
@@ -24,12 +34,51 @@ permissions:
 jobs:
   exec:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
+      - name: Instala Playwright (navegador real)
+        if: inputs.browser_test == '1'
+        run: |
+          set -e
+          npm init -y >/dev/null 2>&1 || true
+          npm i playwright@1.49.1 --no-audit --no-fund >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+          echo "playwright pronto"
+
+      - name: Teste de navegador real (console + screenshot)
+        if: inputs.browser_test == '1'
+        run: |
+          set -e
+          mkdir -p .runs
+          cat > /tmp/browsertest.mjs << 'BW'
+          import { chromium } from 'playwright';
+          const URL = process.env.BROWSER_URL;
+          const lines = [];
+          const browser = await chromium.launch();
+          const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+          page.on('console', m => lines.push(`[console.${m.type()}] ${m.text().slice(0,400)}`));
+          page.on('pageerror', e => lines.push(`[PAGEERROR] ${String(e).slice(0,600)}`));
+          page.on('requestfailed', r => lines.push(`[REQFAIL] ${r.url().slice(0,200)} :: ${r.failure()?.errorText}`));
+          page.on('response', r => { if (r.status() >= 400) lines.push(`[HTTP${r.status()}] ${r.url().slice(0,200)}`); });
+          try {
+            await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+            await page.waitForTimeout(9000);
+            const txt = (await page.innerText('body').catch(() => '(sem body)')).slice(0, 600);
+            lines.push('===== TEXTO VISIVEL =====', txt);
+            await page.screenshot({ path: '.runs/browser-home.png', fullPage: false });
+            lines.push('===== screenshot salvo =====');
+          } catch (e) {
+            lines.push('===== ERRO NAVIGATION =====', String(e).slice(0, 800));
+          }
+          await browser.close();
+          console.log(lines.join('\n'));
+          BW
+          BROWSER_URL="${{ inputs.browser_url }}" node /tmp/browsertest.mjs 2>&1 | tee .runs/browser-console.txt
 
       - name: Executa script na VPS via SSH
         id: vps
@@ -53,13 +102,10 @@ jobs:
           if [ -z "$PW" ]; then PW="$INPUT_PW"; fi
           if [ -n "$PW" ]; then echo "::add-mask::$PW"; fi
           if [ -z "$KEYFILE" ] && [ -z "$PW" ]; then
-            echo "ERRO: sem credencial (passe key_b64 ou vps_pw)" | tee -a /tmp/vps-output.txt
+            echo "ERRO: sem credencial" | tee -a /tmp/vps-output.txt
             exit 1
           fi
           command -v sshpass >/dev/null 2>&1 || { sudo apt-get update -qq >/dev/null 2>&1 || true; sudo apt-get install -y -qq sshpass >/dev/null 2>&1; }
-          echo "===== PROBE: metodos de auth do sshd =====" | tee -a /tmp/vps-output.txt
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 root@136.248.99.220 exit 2>&1 | grep -Eo "Permission denied.*" | head -1 | tee -a /tmp/vps-output.txt || true
-          echo "===== fim probe =====" | tee -a /tmp/vps-output.txt
           printf '%s' "$SCRIPT_B64" | base64 -d > /tmp/vps-script.sh
           echo "===== SCRIPT ENVIADO =====" | tee -a /tmp/vps-output.txt
           cat /tmp/vps-script.sh | tee -a /tmp/vps-output.txt
@@ -76,7 +122,6 @@ jobs:
           fi
           set -e
           echo "VPS-EXIT-CODE: $RC" | tee -a /tmp/vps-output.txt
-          cat /tmp/vps-output.txt
           exit $RC
 
       - name: Salva saida no repositorio
@@ -91,7 +136,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config user.name "github-actions[bot]"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}"
-          git add "$OUTFILE"
+          git add .runs/ || true
           git commit -q -m "vps-exec: output run ${{ github.run_id }}" || echo "nada a commitar"
           git push origin HEAD:"${{ github.ref }}" || { git pull --rebase -q origin "${{ github.ref }}" && git push origin HEAD:"${{ github.ref }}"; }
           echo "output salvo em $OUTFILE"
