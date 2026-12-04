@@ -1,0 +1,71 @@
+VPS-EXEC started at Fri Dec  4 03:04:59 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUNB2-START ###"
+python3 - <<'PYEOF'
+import glob, re
+D = "/opt/recargaja"
+UID_HELPER = """function _uid(): string {
+  try {
+    const c = globalThis.crypto as Crypto | undefined;
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
+    const b = c && typeof c.getRandomValues === "function" ? c.getRandomValues(new Uint8Array(8)) : null;
+    let s = "";
+    if (b) for (const x of b) s += ("0" + x.toString(36)).slice(-2); else s += Math.random().toString(36).slice(2, 10);
+    return s + "-" + Date.now().toString(36);
+  } catch { return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
+}"""
+files = glob.glob(D + "/src/**/*.ts", recursive=True) + glob.glob(D + "/src/**/*.tsx", recursive=True)
+changed = []
+for f in files:
+    s = open(f, encoding='utf-8').read()
+    if "crypto.randomUUID()" not in s: continue
+    n = s.count("crypto.randomUUID()")
+    s = s.replace("crypto.randomUUID()", "_uid()")
+    s = s.rstrip() + "\n\n" + UID_HELPER + "\n"
+    open(f, 'w', encoding='utf-8').write(s)
+    changed.append("%s (%d)" % (f.replace(D+'/',''), n))
+print("CORRIGIDO em %d arquivos:" % len(changed))
+for c in changed: print("  ", c)
+PYEOF
+echo "--- tracker morto: onde?"
+grep -rln "fpogebsehxppaglgozcg" $D/src $D/node_modules/@lovable 2>/dev/null | head -5
+grep -rln "status_site\|registrar_url_site" $D/src $D/node_modules/@lovable $D/src/lib 2>/dev/null | head -5
+echo "--- rebuild"
+cd $D
+NITRO_PRESET=node-server npm run build > /tmp/build5.log 2>&1
+echo "build exit: $?"
+grep -c "_uid" .output/server/_ssr/*.mjs 2>/dev/null | head -2 || true
+systemctl restart recargaja
+sleep 4
+systemctl is-active recargaja
+curl -s -m 10 -o /tmp/h.html -w "home HTTP:%{http_code}\n" http://127.0.0.1:9001/
+echo "### RUNB2-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNB2-START ###
+CORRIGIDO em 11 arquivos:
+   src/lib/product-images.ts (1)
+   src/lib/deposit.server.ts (1)
+   src/lib/orders.functions.ts (1)
+   src/hooks/use-features.tsx (1)
+   src/lib/support-media.tsx (1)
+   src/components/digital-purchases.tsx (1)
+   src/components/support-chat.tsx (1)
+   src/components/order-chat.tsx (1)
+   src/components/admin/admin-app.tsx (1)
+   src/components/admin/support-panel.tsx (1)
+   src/components/admin/delivery-panel.tsx (1)
+--- tracker morto: onde?
+--- rebuild
+build exit: 0
+.output/server/_ssr/admin-DhLno7Ml.mjs:8
+.output/server/_ssr/admin.functions-DmWKlhRY.mjs:0
+active
+home HTTP:200
+### RUNB2-END ###
+VPS-EXIT-CODE: 0
