@@ -1,30 +1,11 @@
-[console.error] TypeError: crypto.randomUUID is not a function
-    at http://136.248.99.220:9001/assets/dist-BmZkB7CO.js:1:461
-    at wl (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:95028)
-    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:118213)
-    at Hu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:117986)
-    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:119429
-[console.error] TypeError: crypto.randomUUID is not a function
-    at http://136.248.99.220:9001/assets/dist-BmZkB7CO.js:1:461
-    at wl (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:95028)
-    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:118213)
-    at Hu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:117986)
-    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:119429
-[console.error] TypeError: crypto.randomUUID is not a function
-    at http://136.248.99.220:9001/assets/dist-BmZkB7CO.js:1:461
-    at wl (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:95028)
-    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:118213)
-    at Hu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:117986)
-    at Uu (http://136.248.99.220:9001/assets/index-DWzuPAwt.js:9:119429
 [REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/status_site :: net::ERR_NAME_NOT_RESOLVED
 [console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
 [REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/registrar_url_site :: net::ERR_NAME_NOT_RESOLVED
 [console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
 ===== TEXTO VISIVEL =====
-Essa página não carregou
+RECARGA BR
 
-Algo deu errado do nosso lado. Tente de novo ou volte para a loja.
+Voltamos já
 
-Tentar de novo
-Voltar para a loja
+🚨 FECHADO 🚨 voltamos amanhã às 6:00 am
 ===== screenshot salvo =====
