@@ -55,7 +55,7 @@ jobs:
         run: |
           set -e
           mkdir -p .runs
-          cat > /tmp/browsertest.mjs << 'BW'
+          cat > browsertest.mjs << 'BW'
           import { chromium } from 'playwright';
           const URL = process.env.BROWSER_URL;
           const lines = [];
@@ -78,7 +78,7 @@ jobs:
           await browser.close();
           console.log(lines.join('\n'));
           BW
-          BROWSER_URL="${{ inputs.browser_url }}" node /tmp/browsertest.mjs 2>&1 | tee .runs/browser-console.txt
+          BROWSER_URL="${{ inputs.browser_url }}" node browsertest.mjs 2>&1 | tee .runs/browser-console.txt
 
       - name: Executa script na VPS via SSH
         id: vps
