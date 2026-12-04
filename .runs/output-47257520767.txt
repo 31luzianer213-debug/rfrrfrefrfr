@@ -1,0 +1,75 @@
+VPS-EXEC started at Fri Dec  4 03:13:22 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNC4-START ###"
+echo "=== LOGS auth (gotrue) ==="
+docker logs supa-auth 2>&1 | tail -12
+echo "=== LOGS storage ==="
+docker logs supa-storage 2>&1 | tail -10
+echo "=== LOGS realtime ==="
+docker logs supa-realtime 2>&1 | tail -10
+echo "=== roles existentes no db ==="
+docker exec supa-db psql -U postgres -tAc "SELECT rolname FROM pg_roles WHERE rolname IN ('supabase_auth_admin','supabase_storage_admin','supabase_admin','authenticator','anon','service_role','authenticated');" | sort
+echo "=== init scripts da image ==="
+docker exec supa-db ls /docker-entrypoint-initdb.d/ 2>/dev/null | head -20
+echo "=== schema cache do rest agora ==="
+. /opt/supabase-local/.secrets.env
+curl -s -m 8 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" http://127.0.0.1:8000/rest/v1/ | head -c 150; echo
+echo "### RUNC4-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNC4-START ###
+=== LOGS auth (gotrue) ===
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:12:17Z"}
+{"args":[0.002572412],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:12:17Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: dial error (dial tcp 172.27.0.2:5432: connect: connection refused)","time":"2026-12-04T03:12:17Z"}
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:12:23Z"}
+{"args":[0.00238757],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:12:23Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: dial error (dial tcp 172.27.0.2:5432: connect: connection refused)","time":"2026-12-04T03:12:23Z"}
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:12:36Z"}
+{"args":[0.002923173],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:12:36Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: dial error (dial tcp 172.27.0.2:5432: connect: connection refused)","time":"2026-12-04T03:12:36Z"}
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:13:02Z"}
+{"args":[0.002555412],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:13:02Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: dial error (dial tcp 172.27.0.2:5432: connect: connection refused)","time":"2026-12-04T03:13:02Z"}
+=== LOGS storage ===
+    at getOptionalIfMultitenantConfigFromEnv (/app/dist/config.js:63:124)
+    at getConfig (/app/dist/config.js:115:16)
+    at Object.<anonymous> (/app/dist/internal/monitoring/logger.js:42:112)
+    at Module._compile (node:internal/modules/cjs/loader:1469:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Module.require (node:internal/modules/cjs/loader:1311:19)
+
+Node.js v20.18.1
+=== LOGS realtime ===
+/app/run.sh: line 6: RLIMIT_NOFILE: unbound variable
++ ulimit -n
+/app/run.sh: line 6: RLIMIT_NOFILE: unbound variable
+1048576
+1048576
++ ulimit -n
+/app/run.sh: line 6: RLIMIT_NOFILE: unbound variable
+1048576
++ ulimit -n
+/app/run.sh: line 6: RLIMIT_NOFILE: unbound variable
+=== roles existentes no db ===
+anon
+authenticated
+authenticator
+service_role
+supabase_admin
+supabase_auth_admin
+supabase_storage_admin
+=== init scripts da image ===
+init-scripts
+migrate.sh
+migrations
+=== schema cache do rest agora ===
+{"code":"PGRST002","details":null,"hint":null,"message":"Could not query the database for the schema cache. Retrying."}
+### RUNC4-END ###
+VPS-EXIT-CODE: 0
