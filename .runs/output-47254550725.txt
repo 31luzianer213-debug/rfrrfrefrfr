@@ -1,0 +1,143 @@
+VPS-EXEC started at Fri Dec  4 02:49:38 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN13-START ###"
+echo "--- styles.css linhas 450-fim"
+sed -n '450,700p' $D/src/styles.css
+echo "--- entrar.tsx atual (pos-patch)"
+cat $D/src/routes/entrar.tsx
+echo "--- components/ui/button.tsx (primeiras 60)"
+head -60 $D/src/components/ui/button.tsx
+echo "### RUN13-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN13-START ###
+--- styles.css linhas 450-fim
+--- entrar.tsx atual (pos-patch)
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/use-session";
+import { useFeature } from "@/hooks/use-features";
+import { SiteHeader } from "@/components/site-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export const Route = createFileRoute("/entrar")({
+  head: () => ({
+    meta: [
+      { title: "Entrar — Recarga Já" },
+      { name: "description", content: "Entre ou crie sua conta para adicionar saldo e recarregar em um clique." },
+      { property: "og:title", content: "Entrar — Recarga Já" },
+      { property: "og:description", content: "Sua carteira de recargas com saldo por Pix." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Entrar,
+});
+
+function Entrar() {
+  const navigate = useNavigate();
+  const { user } = useSession();
+  const [mode, setMode] = useState<"in" | "up">("in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canSignup = useFeature("customer_signup");
+  const canReset = useFeature("password_reset");
+  useEffect(() => { if (user) navigate({ to: "/conta" }); }, [user, navigate]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = mode === "in"
+      ? await supabase.auth.signInWithPassword({ email, password })
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/conta` } });
+    setBusy(false);
+    if (error) toast.error(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
+    else if (mode === "up") toast.success("Conta criada! Confirme pelo link no seu e-mail e depois entre.");
+  }
+
+  return (
+    <div className="min-h-screen bg-hero">
+      <SiteHeader />
+      <main className="mx-auto grid max-w-md px-5 py-16">
+        <form onSubmit={submit} className="surface space-y-5 p-7">
+          <div>
+            <h1 className="text-2xl font-bold">{mode === "in" ? "Bem-vindo de volta" : "Crie sua conta"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Adicione saldo uma vez e recarregue quando quiser.</p>
+          </div>
+          <div className="space-y-1.5"><Label htmlFor="em">E-mail</Label><Input id="em" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+          <div className="space-y-1.5"><Label htmlFor="pw">Senha</Label><Input id="pw" type="password" autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} /></div>
+          <Button type="submit" size="lg" className="w-full shadow-glow" disabled={busy}>{busy ? "Aguarde..." : mode === "in" ? "Entrar" : "Criar conta"}</Button>
+          {mode === "in" && canReset && <Link to="/redefinir-senha" className="block text-center text-sm text-muted-foreground hover:text-foreground">Esqueci minha senha</Link>}
+          {(canSignup || mode === "up") && <button type="button" className="w-full text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+            {mode === "in" ? "Não tem conta? Criar agora" : "Já tenho conta"}
+          </button>}
+        </form>
+      </main>
+    </div>
+  );
+}
+--- components/ui/button.tsx (primeiras 60)
+import * as React from "react";
+import { Slot } from "@radix-ui/react-slot";
+import { cva, type VariantProps } from "class-variance-authority";
+
+import { cn } from "@/lib/utils";
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
+        destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+        outline:
+          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
+        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2",
+        sm: "h-8 rounded-md px-3 text-xs",
+        lg: "h-10 rounded-md px-8",
+        icon: "h-9 w-9",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  },
+);
+
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+}
+
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, asChild = false, ...props }, ref) => {
+    const Comp = asChild ? Slot : "button";
+    return (
+      <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+    );
+  },
+);
+Button.displayName = "Button";
+
+export { Button, buttonVariants };
+### RUN13-END ###
+VPS-EXIT-CODE: 0
