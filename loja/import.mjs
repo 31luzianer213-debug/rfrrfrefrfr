@@ -1,4 +1,4 @@
-import { createClient } from "pg";
+import pg from "pg";
 import fs from "fs";
 
 // importa clientes_v2.csv para a tabela clientes_csv (banco local da VPS)

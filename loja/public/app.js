@@ -267,6 +267,16 @@ async function vAdmin() {
         <button class="btn btn-sm btn-ghost" id="savecfg">Salvar</button>
       </div>
     </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3 style="margin:0 0 12px">Produtos e preços</h3>
+      <div class="tblwrap"><table><thead><tr><th>Operadora</th><th>Valor da recarga</th><th>Preço pro cliente</th><th>Status</th></tr></thead><tbody>
+        ${PUB.produtos.map(p => `
+          <tr><td><b>${esc(p.operator)}</b></td><td>${brl(p.face_value)}</td>
+          <td><input data-price="${p.id}" type="number" step="0.01" value="${Number(p.price)}" style="max-width:120px;padding:8px 10px"></td>
+          <td><button class="btn btn-sm ${p.ativo ? "btn-danger" : "btn-ghost"}" data-act="${p.id}" data-cur="${p.ativo ? 1 : 0}">${p.ativo ? "Desativar" : "Ativar"}</button></td></tr>`).join("")}
+      </tbody></table></div>
+      <button class="btn btn-sm btn-primary" id="saveprods" style="margin-top:12px">Salvar preços</button>
+    </div>
     <h3 style="margin:18px 0 10px">Depósitos pendentes</h3>
     <div class="tblwrap"><table><thead><tr><th>Quando</th><th>Cliente</th><th>Valor</th><th></th></tr></thead><tbody>
       ${d.depositos.filter(x => x.status === "pendente").map(x => `
@@ -306,6 +316,21 @@ async function vAdmin() {
     await api("/api/admin/loja", { aberta: PUB.lojaAberta, pix_chave: $("#pixv").value, aviso: $("#avisov").value });
     PUB.pixChave = $("#pixv").value; PUB.aviso = $("#avisov").value; renderHeader(); toast("Config salva", "ok");
   };
+  $("#saveprods").onclick = async () => {
+    const inputs = view.querySelectorAll("[data-price]");
+    for (const inp of inputs) {
+      await api("/api/admin/produto", { id: Number(inp.dataset.price), price: inp.value, ativo: true });
+    }
+    PUB = await api("/api/publico");
+    toast("Preços salvos!", "ok"); vAdmin();
+  };
+  view.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+    const id = Number(b.dataset.act);
+    const prod = PUB.produtos.find(x => x.id === id);
+    await api("/api/admin/produto", { id, price: prod.price, ativo: b.dataset.cur !== "1" });
+    PUB = await api("/api/publico");
+    toast(b.dataset.cur === "1" ? "Produto desativado" : "Produto ativado", "ok"); vAdmin();
+  });
   view.querySelectorAll("[data-confdep]").forEach(b => b.onclick = async () => {
     await api("/api/admin/deposito-confirmar", { id: Number(b.dataset.confdep) });
     toast("Depósito confirmado e saldo creditado", "ok"); vAdmin();
