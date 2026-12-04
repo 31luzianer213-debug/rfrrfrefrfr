@@ -1,0 +1,118 @@
+VPS-EXEC started at Fri Dec  4 02:37:52 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN8-START ###"
+cd $D
+echo "--- build (vite)"
+npm run build > /tmp/build.log 2>&1
+RC=$?
+echo "build exit: $RC"
+tail -25 /tmp/build.log
+echo "--- estrutura do .output"
+find .output -maxdepth 2 2>/dev/null | head -25
+if [ -f .output/server/index.mjs ]; then
+  echo "--- node server detectado; criando servico systemd na 9001"
+  NODEBIN=$(command -v node)
+  echo "node: $NODEBIN"
+  cat > /etc/systemd/system/recargaja.service << UNIT
+[Unit]
+Description=Recarga Ja (sistema novo, porta 9001)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/recargaja
+ExecStart=$NODEBIN .output/server/index.mjs
+Environment=NODE_ENV=production
+EnvironmentFile=/opt/recargaja/.env
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable recargaja >/dev/null 2>&1
+  systemctl start recargaja
+  sleep 5
+  systemctl is-active recargaja || journalctl -u recargaja -n 25 --no-pager
+  echo "--- teste local na 9001"
+  curl -s -m 10 -o /tmp/home.html -w "HTTP:%{http_code}\n" http://127.0.0.1:9001/
+  head -c 300 /tmp/home.html 2>/dev/null; echo
+else
+  echo "AVISO: sem .output/server/index.mjs (preset diferente?) - so listei"
+fi
+echo "### RUN8-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN8-START ###
+--- build (vite)
+build exit: 0
+.output/server/_libs/@radix-ui/react-dropdown-menu+[...].mjs        59.92 kB │ gzip:  11.94 kB
+.output/server/_libs/@radix-ui/react-accordion+[...].mjs            60.87 kB │ gzip:  12.85 kB
+.output/server/_libs/@radix-ui/react-alert-dialog+[...].mjs         72.67 kB │ gzip:  16.65 kB
+.output/server/_libs/supabase__realtime-js+unenv.mjs                83.78 kB │ gzip:  21.60 kB
+.output/server/_libs/tailwind-merge.mjs                             93.31 kB │ gzip:  16.45 kB
+.output/server/_libs/zod.mjs                                        99.99 kB │ gzip:  17.29 kB
+.output/server/_libs/@tanstack/router-core+[...].mjs               105.20 kB │ gzip:  24.87 kB
+.output/server/_libs/supabase__postgrest-js.mjs                    112.09 kB │ gzip:  23.71 kB
+.output/server/_libs/@supabase/storage-js+[...].mjs                128.84 kB │ gzip:  24.54 kB
+.output/server/_libs/tanstack__query-core.mjs                      137.32 kB │ gzip:  32.98 kB
+.output/server/_libs/lodash.mjs                                    161.80 kB │ gzip:  29.44 kB
+.output/server/_ssr/admin-BWS9e0G-.mjs                             196.87 kB │ gzip:  42.27 kB
+.output/server/_libs/supabase__auth-js.mjs                         322.30 kB │ gzip:  65.47 kB
+.output/server/_libs/recharts+[...].mjs                            515.15 kB │ gzip:  96.65 kB
+.output/server/_libs/@tanstack/react-router+[...].mjs              705.08 kB │ gzip: 151.00 kB
+
+✓ built in 758ms
+[nitro] ℹ Using auto generated worker name: tanstack-start-ts
+ℹ Generated .output/server/wrangler.json
+ℹ Generated .wrangler/deploy/config.json
+ℹ Generated .output/public/_headers
+ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+[nitro] ✔ You can deploy this build using npx nitro deploy --prebuilt
+--- estrutura do .output
+.output
+.output/package-lock.json
+.output/package.json
+.output/nitro.json
+.output/public
+.output/public/admin-sw.js
+.output/public/_headers
+.output/public/admin.webmanifest
+.output/public/assets
+.output/public/robots.txt
+.output/public/push-sw.js
+.output/server
+.output/server/_ssr
+.output/server/_runtime.mjs
+.output/server/__23tanstack-start-server-fn-resolver-CT_lhse0.mjs
+.output/server/_libs
+.output/server/wrangler.json
+.output/server/_chunks
+.output/server/index.mjs
+.output/server/_tanstack-start-manifest_v-CsO9zDGa.mjs
+--- node server detectado; criando servico systemd na 9001
+node: /usr/bin/node
+activating
+-- Logs begin at Sun 2026-11-29 16:44:31 -03, end at Thu 2026-12-03 23:38:05 -03. --
+Dec 03 23:38:02 instance-20260117-0116 systemd[1]: Started Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:38:02 instance-20260117-0116 systemd[1]: recargaja.service: Succeeded.
+Dec 03 23:38:05 instance-20260117-0116 systemd[1]: recargaja.service: Scheduled restart job, restart counter is at 1.
+Dec 03 23:38:05 instance-20260117-0116 systemd[1]: Stopped Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:38:05 instance-20260117-0116 systemd[1]: Started Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:38:05 instance-20260117-0116 systemd[1]: recargaja.service: Succeeded.
+--- teste local na 9001
+HTTP:000
+
+### RUN8-END ###
+VPS-EXIT-CODE: 0
