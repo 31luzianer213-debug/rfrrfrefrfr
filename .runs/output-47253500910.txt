@@ -1,0 +1,131 @@
+VPS-EXEC started at Fri Dec  4 02:41:16 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN10-START ###"
+systemctl is-active recargaja
+echo "--- teste EXTERNO (do runner do github, como um cliente real)"
+curl -s -m 15 -o /tmp/ext.html -w "EXTERNO HTTP:%{http_code} tempo:%{time_total}s\n" http://136.248.99.220:9001/ || echo "EXTERNO FALHOU (porta fechada na Oracle Cloud?)"
+head -c 120 /tmp/ext.html 2>/dev/null; echo
+echo "--- banco antigo vivo? (products via chave publica)"
+cd $D
+python3 - <<'PYEOF'
+import json, urllib.request
+env={}
+for line in open('/opt/recargaja/.env'):
+    line=line.strip()
+    if not line or '=' not in line: continue
+    k,v=line.split('=',1); env[k]=v.strip().strip('"').strip("'")
+url=env['SUPABASE_URL']; pub=env['SUPABASE_PUBLISHABLE_KEY']
+def probe(path):
+    try:
+        req=urllib.request.Request(url+path, headers={'apikey':pub,'Authorization':'Bearer '+pub})
+        r=urllib.request.urlopen(req,timeout=15)
+        d=json.loads(r.read(4000))
+        if isinstance(d,list): print(path,"->",r.status,"|",len(d),"linhas |", json.dumps(d[:1])[:200])
+        else: print(path,"->",r.status,"|",json.dumps(d)[:200])
+    except Exception as e:
+        body=""
+        if hasattr(e,'read'):
+            try: body=e.read(200).decode()
+            except: pass
+        print(path,"-> ERRO",repr(e)[:80],body[:150])
+probe('/rest/v1/products?select=id,operator,face_value,price,active&limit=3')
+probe('/rest/v1/site_appearance?select=*&limit=1')
+probe('/rest/v1/feature_flags?select=flag,enabled&limit=10')
+PYEOF
+echo "--- gravando importador de clientes (pronto pra rodar)"
+cat > $D/importa_clientes.mjs << 'IMP'
+import { createClient } from '@supabase/supabase-js';
+import fs from 'fs';
+
+const url = process.env.SUPABASE_URL;
+const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
+if (!service || service.includes('TROCAR')) { console.error('SEM-SERVICE-KEY'); process.exit(2); }
+const sb = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+const linhas = fs.readFileSync('/opt/recargaja/dados/clientes_v2.csv', 'utf8').split(/\r?\n/).filter(l => l.trim());
+const header = linhas.shift().split(';').map(h => h.trim());
+const idx = Object.fromEntries(header.map((h, i) => [h, i]));
+const num = s => { s = (s ?? '').trim(); if (!s) return 0; const v = Number(s.replace(/\./g, '').replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+
+const rows = []; const vistos = new Set();
+for (const l of linhas) {
+  const c = l.split(';');
+  const email = (c[idx.email] || '').trim().toLowerCase();
+  if (!email || !email.includes('@') || email.length > 160) continue;
+  if (vistos.has(email)) { console.log('dup ignorado:', email); continue; }
+  vistos.add(email);
+  rows.push({
+    key: 'import:v2:' + email,
+    value: JSON.stringify({
+      nome: (c[idx.nome] || '').trim().slice(0, 120),
+      celular: (c[idx.celular] || '').trim().slice(0, 30),
+      telegram: (c[idx.telegram] || '').trim().slice(0, 30),
+      saldo: num(c[idx.saldo]),
+      recargas: num(c[idx.recargas]),
+      depositos_pagos: num(c[idx.depositos_pagos]),
+      total_depositado: num(c[idx.total_depositado]),
+      compras_catalogo: num(c[idx.compras_catalogo]),
+      bloqueado: (c[idx.bloqueado] || '').trim(),
+      cadastro: (c[idx.cadastro] || '').trim(),
+      ultimo_acesso: (c[idx.ultimo_acesso] || '').trim(),
+      claimed: false
+    })
+  });
+}
+console.log('emails a preparar:', rows.length);
+for (let i = 0; i < rows.length; i += 40) {
+  const { error } = await sb.from('settings').upsert(rows.slice(i, i + 40), { onConflict: 'key' });
+  if (error) { console.error('ERRO-UPSERT:', error.message); process.exit(1); }
+}
+console.log('IMPORT-STAGE-OK');
+
+// panorama do banco
+const { data: admins } = await sb.from('user_roles').select('user_id').eq('role', 'admin');
+console.log('admins no banco:', (admins || []).length);
+const { count: prodCount } = await sb.from('products').select('id', { count: 'exact', head: true });
+console.log('produtos:', prodCount ?? '?');
+const { count: walCount } = await sb.from('wallets').select('user_id', { count: 'exact', head: true });
+console.log('carteiras:', walCount ?? '?');
+let total = 0, page = 1;
+while (true) {
+  const { data } = await sb.auth.admin.listUsers({ page, perPage: 200 });
+  if (!data?.users?.length) break;
+  total += data.users.length;
+  if (data.users.length < 200) break;
+  page++;
+}
+console.log('usuarios auth:', total);
+if ((admins || []).length === 0) {
+  const pw = 'RJ' + Math.random().toString(36).slice(2, 10) + 'Aa1';
+  const { data: nu, error: eu } = await sb.auth.admin.createUser({ email: 'luzianer213@gmail.com', password: pw, email_confirm: true });
+  if (eu) { console.error('ERRO-CRIAR-ADMIN:', eu.message); process.exit(1); }
+  await sb.from('user_roles').insert({ user_id: nu.user.id, role: 'admin' });
+  console.log('ADMIN-CRIADO luzianer213@gmail.com senha=' + pw);
+}
+console.log('IMPORT-FIM');
+IMP
+echo "importador salvo: $(wc -l < $D/importa_clientes.mjs) linhas"
+echo "### RUN10-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN10-START ###
+active
+--- teste EXTERNO (do runner do github, como um cliente real)
+EXTERNO HTTP:200 tempo:0.481363s
+<!DOCTYPE html><html lang="pt-BR"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initia
+--- banco antigo vivo? (products via chave publica)
+/rest/v1/products?select=id,operator,face_value,price,active&limit=3 -> 200 | 3 linhas | [{"id": "5fcd63cc-bd58-4618-ac3e-b516b666f78a", "operator": "CLARO", "face_value": 20.0, "price": 10.0, "active": true}]
+/rest/v1/site_appearance?select=*&limit=1 -> 200 | 1 linhas | [{"id": 1, "store_name": "Recarga BR", "tagline": "Recargas TIM, VIVO e CLARO com saldo por Pix.", "logo_data": null, "primary_color": "#ea00ff", "background_color": "#000000", "accent_color": "#ffff0
+/rest/v1/feature_flags?select=flag,enabled&limit=10 -> ERRO <HTTPError 400: 'Bad Request'> {"code":"42703","details":null,"hint":null,"message":"column feature_flags.flag does not exist"}
+--- gravando importador de clientes (pronto pra rodar)
+importador salvo: 69 linhas
+### RUN10-END ###
+VPS-EXIT-CODE: 0
