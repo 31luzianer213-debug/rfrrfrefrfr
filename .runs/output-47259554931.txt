@@ -1,0 +1,96 @@
+VPS-EXEC started at Fri Dec  4 03:29:31 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNG-START ###"
+cd /opt/loja
+echo "--- corrige import.mjs"
+sed -i 's/import { createClient } from "pg";/import pg from "pg";/' import.mjs
+head -2 import.mjs
+. /opt/supabase-local/.secrets.env
+DBURL="postgres://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5433/postgres"
+echo "--- importa CSV de novo"
+DATABASE_URL="$DBURL" node import.mjs
+echo "--- copia precos do banco antigo (coluna certa: active)"
+python3 - <<'PYEOF'
+import json, urllib.request
+env = {}
+for line in open('/opt/recargaja/.env'):
+    line = line.strip()
+    if line and '=' in line:
+        k, v = line.split('=', 1); env[k] = v.strip().strip('"').strip("'")
+try:
+    q = env['SUPABASE_URL'] + '/rest/v1/products?select=operator,face_value,price&active=true'
+    req = urllib.request.Request(q, headers={'apikey': env['SUPABASE_PUBLISHABLE_KEY'], 'Authorization': 'Bearer ' + env['SUPABASE_PUBLISHABLE_KEY']})
+    prods = json.load(urllib.request.urlopen(req, timeout=15))
+    print("produtos no banco antigo:", len(prods))
+    with open('/tmp/prods2.json','w') as f: json.dump(prods, f)
+except Exception as e:
+    print("falhou de novo:", repr(e)[:100])
+    open('/tmp/prods2.json','w').write("[]")
+PYEOF
+python3 - <<'PYEOF'
+import json
+prods = json.load(open('/tmp/prods2.json'))
+if prods:
+    print("SQL atualizando precos...")
+    with open('/tmp/prods2.sql','w') as f:
+        for p in prods:
+            f.write("UPDATE products SET price=%s WHERE operator='%s' AND face_value=%s;\n" % (p['price'], p['operator'], p['face_value']))
+        # garante existencia de qualquer valor que nao exista local
+        seen = set()
+        for p in prods: seen.add((p['operator'], str(p['face_value'])))
+        f.write("INSERT INTO products(operator,face_value,price,ativo) SELECT * FROM (VALUES %s) AS v(operator,face_value,price) WHERE NOT EXISTS (SELECT 1 FROM products pr WHERE pr.operator=v.operator AND pr.face_value=v.face_value);\n" %
+                ", ".join("('%s',%s,%s)" % (p['operator'], p['face_value'], p['price']) for p in prods))
+else:
+    open('/tmp/prods2.sql','w').write("")
+PYEOF
+if [ -s /tmp/prods2.sql ]; then docker exec -i supa-db psql -U postgres < /tmp/prods2.sql | tail -2; fi
+docker exec supa-db psql -U postgres -tAc "SELECT operator || ' ' || face_value || ' -> ' || price FROM products ORDER BY operator, face_value"
+echo "--- re-teste cadastro com email do CSV (espera saldo 16)"
+curl -s -m 10 -X POST http://127.0.0.1:9001/api/cadastro -H 'Content-Type: application/json' -d '{"email":"adrigomesfeitosa1989ja@gmail.com","senha":"teste123"}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('saldo:', d.get('user',{}).get('saldo'), '| importado:', d.get('importado'), '| msg:', d.get('msg'))"
+echo "--- re-teste cadastro com outro email do CSV que tem saldo (Gilvan 2,00)"
+curl -s -m 10 -X POST http://127.0.0.1:9001/api/cadastro -H 'Content-Type: application/json' -d '{"email":"albuquerquegilvan77@gmail.com","senha":"teste123"}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('saldo:', d.get('user',{}).get('saldo'), '| importado:', d.get('importado'))"
+echo "--- login com a conta criada (espera saldo mantido)"
+curl -s -m 10 -X POST http://127.0.0.1:9001/api/login -H 'Content-Type: application/json' -d '{"email":"albuquerquegilvan77@gmail.com","senha":"teste123"}' | python3 -c "import json,sys; d=json.load(sys.stdin); print('login saldo:', d.get('user',{}).get('saldo'), '| role:', d.get('user',{}).get('role'))"
+echo "--- limpa usuarios de teste"
+docker exec supa-db psql -U postgres -tAc "DELETE FROM deposits WHERE user_id IN (SELECT id FROM users WHERE email IN ('adrigomesfeitosa1989ja@gmail.com','albuquerquegilvan77@gmail.com')); DELETE FROM users WHERE email IN ('adrigomesfeitosa1989ja@gmail.com','albuquerquegilvan77@gmail.com'); SELECT 'limpo';" | tail -1
+systemctl restart loja
+sleep 3
+systemctl is-active loja
+curl -s -m 10 -o /dev/null -w "home local HTTP:%{http_code}\n" http://127.0.0.1:9001/
+echo "### RUNG-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNG-START ###
+--- corrige import.mjs
+import pg from "pg";
+import fs from "fs";
+--- importa CSV de novo
+clientes_csv importados: 67
+total na tabela: 67
+--- copia precos do banco antigo (coluna certa: active)
+falhou de novo: <HTTPError 400: 'Bad Request'>
+CLARO 20.00 -> 20.00
+CLARO 30.00 -> 30.00
+CLARO 50.00 -> 50.00
+TIM 20.00 -> 20.00
+TIM 30.00 -> 30.00
+TIM 50.00 -> 50.00
+VIVO 20.00 -> 20.00
+VIVO 30.00 -> 30.00
+VIVO 50.00 -> 50.00
+--- re-teste cadastro com email do CSV (espera saldo 16)
+saldo: None | importado: None | msg: None
+--- re-teste cadastro com outro email do CSV que tem saldo (Gilvan 2,00)
+saldo: 2.00 | importado: True
+--- login com a conta criada (espera saldo mantido)
+login saldo: 2.00 | role: user
+--- limpa usuarios de teste
+limpo
+active
+home local HTTP:200
+### RUNG-END ###
+VPS-EXIT-CODE: 0
