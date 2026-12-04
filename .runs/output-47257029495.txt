@@ -1,0 +1,230 @@
+VPS-EXEC started at Fri Dec  4 03:09:30 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNC-START ###"
+echo "--- status dos pulls"
+tail -5 /root/pulls.log 2>/dev/null
+if ! grep -q "PULLS-DONE" /root/pulls.log 2>/dev/null; then
+  echo "--- pulls incompletos, completando sincronamente"
+  for img in supabase/postgres:17.4.1.074 supabase/gotrue:v2.164.0 supabase/postgrest:v12.2.3 supabase/storage-api:v1.14.5 supabase/realtime:v2.34.2 kong:3.6.0; do
+    docker image inspect $img >/dev/null 2>&1 || docker pull $img || echo "FALHOU $img"
+  done
+fi
+docker images | grep -E "supabase|kong" | head -10
+echo "--- gerando secrets"
+mkdir -p /opt/supabase-local
+cd /opt/supabase-local
+python3 - <<'PYEOF'
+import base64, hashlib, hmac, json, os, time
+def b64u(b): return base64.urlsafe_b64encode(b).rstrip(b'=').decode()
+secret = b64u(os.urandom(48))
+def make_jwt(role):
+    header = b64u(json.dumps({"alg":"HS256","typ":"JWT"}).encode())
+    now = int(time.time())
+    payload = b64u(json.dumps({"role": role, "iss": "supabase", "iat": now, "exp": now + 10*365*24*3600, "aud": ""}).encode())
+    sig = b64u(hmac.new(secret.encode(), f"{header}.{payload}".encode(), hashlib.sha256).digest())
+    return f"{header}.{payload}.{sig}"
+anon = make_jwt("anon")
+service = make_jwt("service_role")
+pgpw = b64u(os.urandom(18)).replace('-', 'a').replace('_', 'b')
+with open('.secrets.env', 'w') as f:
+    f.write(f"JWT_SECRET={secret}\nANON_KEY={anon}\nSERVICE_ROLE_KEY={service}\nPOSTGRES_PASSWORD={pgpw}\n")
+os.chmod('.secrets.env', 0o600)
+print("secrets gerados: JWT_SECRET, ANON_KEY, SERVICE_ROLE_KEY, POSTGRES_PASSWORD (salvos com chmod 600)")
+PYEOF
+echo "--- escrevendo compose + kong"
+. ./.secrets.env 2>/dev/null || true
+cat > docker-compose.yml << COMP
+name: supabase-local
+services:
+  db:
+    image: supabase/postgres:17.4.1.074
+    container_name: supa-db
+    command: postgres -c wal_level=logical -c max_wal_senders=20 -c max_replication_slots=10 -c max_connections=200
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - supadb:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  auth:
+    image: supabase/gotrue:v2.164.0
+    container_name: supa-auth
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: http://136.248.99.220:9001/sb
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      GOTRUE_SITE_URL: http://136.248.99.220:9001
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 7200
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: true
+      GOTRUE_MAILER_AUTOCONFIRM: true
+      GOTRUE_SMS_AUTOCONFIRM: false
+      GOTRUE_PASSWORD_MIN_LENGTH: 6
+    restart: unless-stopped
+  rest:
+    image: supabase/postgrest:v12.2.3
+    container_name: supa-rest
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public,storage
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_DB_USE_LEGACY_GUCS: false
+      PGRST_SERVER_PORT: 3000
+    restart: unless-stopped
+  storage:
+    image: supabase/storage-api:v1.14.5
+    container_name: supa-storage
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      DB_INSTALL_ROLES: true
+    volumes:
+      - supastorage:/var/lib/storage
+    restart: unless-stopped
+  realtime:
+    image: supabase/realtime:v2.34.2
+    container_name: supa-realtime
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DB_URL: postgres://supabase_admin:${POSTGRES_PASSWORD}@db:5432/postgres
+      REALTIME_JWT_SECRET: ${JWT_SECRET}
+      REALTIME_JWT_EXPIRY: 86400
+      SECURE_CHANNELS: false
+      DB_AFTER_CONNECT_QUERY: SET search_path TO realtime
+      DB_NAME: postgres
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      REALTIME_HOST: 0.0.0.0
+    restart: unless-stopped
+  kong:
+    image: kong:3.6.0
+    container_name: supa-kong
+    depends_on:
+      - auth
+      - rest
+      - storage
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /usr/local/share/kong/kong.yml
+      KONG_DNS_ORDER: LAST,A,CNAME
+      KONG_PLUGINS: request-size-limiting,cors
+      KONG_NGINX_WORKER_PROCESSES: 2
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./kong.yml:/usr/local/share/kong/kong.yml:ro
+    restart: unless-stopped
+volumes:
+  supadb:
+  supastorage:
+COMP
+cat > kong.yml << KONG
+_format_version: "3.0"
+services:
+  - name: auth-v1
+    url: http://auth:9999/
+    routes:
+      - name: auth-v1-all
+        paths: [/auth/v1/]
+        strip_path: true
+  - name: rest-v1
+    url: http://rest:3000/
+    routes:
+      - name: rest-v1-all
+        paths: [/rest/v1/]
+        strip_path: true
+  - name: storage-v1
+    url: http://storage:5000/
+    routes:
+      - name: storage-v1-all
+        paths: [/storage/v1/]
+        strip_path: true
+  - name: realtime-v1
+    url: http://realtime:4000/socket
+    routes:
+      - name: realtime-v1-all
+        paths: [/realtime/v1/]
+        strip_path: true
+        protocols: [http, https]
+plugins:
+  - name: cors
+    config:
+      origins: ["*"]
+      methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS, HEAD]
+      headers: [Accept, Accept-Version, Authorization, Content-Type, apikey, Prefer, X-Client-Info, If-None-Match]
+      credentials: false
+      max_age: 3600
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 60
+KONG
+echo "--- subindo o supabase local"
+docker compose up -d 2>&1 | tail -12
+sleep 22
+echo "--- containers"
+docker ps --format '{{.Names}} -> {{.Status}}' | grep supa
+echo "--- health checks"
+curl -s -m 8 http://127.0.0.1:8000/auth/v1/health | head -c 120; echo
+. ./.secrets.env
+curl -s -m 8 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" http://127.0.0.1:8000/rest/v1/ | head -c 120; echo
+echo "### RUNC-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNC-START ###
+--- status dos pulls
+7b8b052c8987: Pull complete
+Digest: sha256:2f2832a751eee25b4cb643a9b8b14df602a88c249c2baba46e3e7b51df2bb78b
+Status: Downloaded newer image for kong:3.6.0
+docker.io/library/kong:3.6.0
+PULLS-DONE
+supabase/postgres           17.4.1.074   7c642451c7f3   15 months ago   2.33GB
+supabase/realtime           v2.34.2      bb560b685aa1   22 months ago   176MB
+supabase/storage-api        v1.14.5      818bfd1b169e   24 months ago   478MB
+supabase/gotrue             v2.164.0     7c74eb504172   2 years ago     45.5MB
+kong                        3.6.0        84509ccc6beb   2 years ago     285MB
+--- gerando secrets
+secrets gerados: JWT_SECRET, ANON_KEY, SERVICE_ROLE_KEY, POSTGRES_PASSWORD (salvos com chmod 600)
+--- escrevendo compose + kong
+--- subindo o supabase local
+ rest Pulling 
+ rest Error manifest for supabase/postgrest:v12.2.3 not found: manifest unknown: manifest unknown
+Error response from daemon: manifest for supabase/postgrest:v12.2.3 not found: manifest unknown: manifest unknown
+--- containers
+--- health checks
+
+
+### RUNC-END ###
+VPS-EXIT-CODE: 0
