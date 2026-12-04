@@ -1,0 +1,44 @@
+VPS-EXEC started at Fri Dec  4 03:41:29 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNM-START ###"
+cd /opt/recargaja
+python3 - <<'PYEOF'
+f = "src/routes/__root.tsx"
+s = open(f, encoding='utf-8').read()
+old = 'const m = data?.["maintenance_mode"];'
+c = s.count(old)
+print("ocorrencias:", c)
+if c == 1:
+    s = s.replace(old, 'const m = null; // loja sempre aberta (flag do banco antigo ignorada a pedido do dono)')
+    open(f, 'w', encoding='utf-8').write(s)
+    print("patch OK")
+else:
+    print("VER MANUAL — mostrando contexto:")
+    import re
+    i = s.find("function MaintenanceGate")
+    print(s[i:i+700])
+PYEOF
+NITRO_PRESET=node-server npm run build > /tmp/build7.log 2>&1
+echo "build exit: $?"
+systemctl restart recargaja
+sleep 5
+systemctl is-active recargaja
+curl -s -m 10 -o /tmp/c.html -w "home HTTP:%{http_code}\n" http://127.0.0.1:9001/
+grep -a -c "Voltamos já" /tmp/c.html || echo "0 (bom: tela fechado fora do SSR)"
+echo "### RUNM-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNM-START ###
+ocorrencias: 1
+patch OK
+build exit: 0
+active
+home HTTP:200
+0
+0 (bom: tela fechado fora do SSR)
+### RUNM-END ###
+VPS-EXIT-CODE: 0
