@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Recarga BR — Recargas TIM, VIVO e CLARO com saldo</title>
+<meta name="description" content="Adicione saldo por Pix uma vez e recarregue TIM, VIVO ou CLARO em um clique.">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <a class="brand" href="#/" data-nav>
+      <span class="brand-badge">⚡</span><span class="brand-name">Recarga BR</span>
+    </a>
+    <nav class="nav-desk">
+      <a href="#/" data-nav>Início</a>
+      <a href="#/recargas" data-nav>Recargas</a>
+      <a href="#/carteira" data-nav>Carteira</a>
+      <a href="#/suporte" data-nav>Suporte</a>
+      <a href="#/admin" data-nav id="nav-admin" class="hidden">Admin</a>
+    </nav>
+    <div class="topbar-right">
+      <span id="saldo-pill" class="saldo-pill hidden"></span>
+      <a id="btn-entrar" class="btn btn-sm btn-primary" href="#/entrar" data-nav>Entrar</a>
+      <button id="btn-sair" class="btn btn-sm btn-ghost hidden">Sair</button>
+    </div>
+  </header>
+  <div id="banner" class="banner hidden"></div>
+  <main id="view"></main>
+  <footer class="foot">Recarga BR · recargas 24h · suporte no site</footer>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script src="/app.js"></script>
+</body>
+</html>
