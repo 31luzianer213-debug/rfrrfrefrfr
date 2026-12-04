@@ -1,0 +1,61 @@
+VPS-EXEC started at Fri Dec  4 03:10:36 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNC2-START ###"
+echo "--- tags disponiveis de supabase/postgrest (arm64)"
+curl -s -m 20 "https://registry.hub.docker.com/v2/repositories/supabase/postgrest/tags?page_size=100" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+for t in d.get('results',[])[:40]:
+    imgs=t.get('images',[])
+    arm=any(i.get('architecture')=='arm64' for i in imgs)
+    if arm: print(' ', t['name'])
+" | head -20
+echo "--- escolhendo e puxando"
+TAG=$(curl -s -m 20 "https://registry.hub.docker.com/v2/repositories/supabase/postgrest/tags?page_size=100" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+cands=[t['name'] for t in d.get('results',[]) if any(i.get('architecture')=='arm64' for i in t.get('images',[])) and t['name'].startswith('v12')]
+print(cands[0] if cands else 'v12.2.0')
+")
+echo "TAG escolhida: $TAG"
+docker pull supabase/postgrest:$TAG
+cd /opt/supabase-local
+sed -i "s|supabase/postgrest:v12.2.3|supabase/postgrest:$TAG|" docker-compose.yml
+grep "postgrest:" docker-compose.yml
+echo "--- subindo de novo"
+docker compose up -d 2>&1 | tail -10
+sleep 25
+echo "--- containers"
+docker ps --format '{{.Names}} -> {{.Status}}' | grep supa
+echo "--- health checks"
+. ./.secrets.env
+curl -s -m 8 http://127.0.0.1:8000/auth/v1/health | head -c 120; echo
+curl -s -m 8 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" http://127.0.0.1:8000/rest/v1/ | head -c 150; echo
+echo "### RUNC2-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNC2-START ###
+--- tags disponiveis de supabase/postgrest (arm64)
+  latest
+  v17.2-middleware
+  v17.2-middleware-linux-arm64
+  v17.1-middleware
+  v17.1-middleware-linux-arm64
+--- escolhendo e puxando
+TAG escolhida: v12.2.0
+Error response from daemon: manifest for supabase/postgrest:v12.2.0 not found: manifest unknown: manifest unknown
+    image: supabase/postgrest:v12.2.0
+--- subindo de novo
+ rest Pulling 
+ rest Error manifest for supabase/postgrest:v12.2.0 not found: manifest unknown: manifest unknown
+Error response from daemon: manifest for supabase/postgrest:v12.2.0 not found: manifest unknown: manifest unknown
+--- containers
+--- health checks
+
+
+### RUNC2-END ###
+VPS-EXIT-CODE: 0
