@@ -3,9 +3,50 @@
 [REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/registrar_url_site :: net::ERR_NAME_NOT_RESOLVED
 [console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
 ===== TEXTO VISIVEL =====
-RECARGA BR
+Recarga BR
+Início
+Recargas
+Catálogo
+Como funciona
+Suporte
+Entrar
+Carteira com saldo por Pix
+Recarregue em um clique.
 
-Voltamos já
+Adicione saldo uma vez e recarregue TIM, VIVO ou CLARO sempre que precisar, sem gerar um Pix a cada compra.
 
-🚨 FECHADO 🚨 voltamos amanhã às 6:00 am
+Recarregar agora
+Criar conta grátis
+Saldo na carteira
+Compra instantânea
+Pix no seu CPF
+Carteira
+
+R$ 80,00
+
+VIVO
+R$ 20,00
+TIM
+R$ 30,00
+Recarregar
+As três operadoras, num só lugar.
+
+TIM
+
+1 valor · a partir de R$ 30,00
+
+Recarregar TIM
+
+VIVO
+
+3 valores · a partir de R$ 17,00
+
+Recarregar VIVO
+
+CLARO
+
+3 valores · a partir de R$ 20,00
+
+Recarregar CLARO
+Feito para quem recarreg
 ===== screenshot salvo =====
