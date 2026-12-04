@@ -1,0 +1,660 @@
+VPS-EXEC started at Fri Dec  4 02:46:18 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN11-START ###"
+systemctl is-active recargaja
+echo "--- ERROS no log do servico (ultimas 40 linhas com erro)"
+journalctl -u recargaja --no-pager -n 200 | grep -iE "error|fail|denied|invalid|missing" | tail -20
+echo "--- HTML da home: marcadores de erro?"
+curl -s -m 10 http://127.0.0.1:9001/ -o /tmp/home.html
+grep -o "Something went wrong\|Erro\|error\|Oops\|lovable" /tmp/home.html | sort | uniq -c | head
+wc -c /tmp/home.html
+echo "--- index.tsx (home)"
+cat $D/src/routes/index.tsx
+echo "--- __root.tsx"
+cat $D/src/routes/__root.tsx
+echo "--- use-features.tsx"
+cat $D/src/hooks/use-features.tsx
+echo "--- site-header.tsx"
+cat $D/src/components/site-header.tsx
+echo "--- colunas reais de feature_flags (migration 0002)"
+grep -n "feature_flags" -A 12 $D/drizzle/migrations/0002_feature_flags_audit.sql | head -30
+echo "--- styles.css: primeiras 120 linhas"
+head -120 $D/src/styles.css
+echo "### RUN11-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN11-START ###
+active
+--- ERROS no log do servico (ultimas 40 linhas com erro)
+Dec 03 23:39:48 instance-20260117-0116 node[3463648]: Error: Cannot find module '/opt/recargaja/.output/server/index.mjs'
+Dec 03 23:39:48 instance-20260117-0116 systemd[1]: recargaja.service: Main process exited, code=exited, status=1/FAILURE
+Dec 03 23:39:48 instance-20260117-0116 systemd[1]: recargaja.service: Failed with result 'exit-code'.
+--- HTML da home: marcadores de erro?
+      1 Binary file /tmp/home.html matches
+32666 /tmp/home.html
+--- index.tsx (home)
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, Clock, History, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { useSession } from "@/hooks/use-session";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { productsQuery } from "@/components/recharge-form";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { brl } from "@/lib/cpf";
+import { useAppearance } from "@/lib/appearance";
+import { PhoneMockup } from "@/components/phone-mockup";
+import { useReveal } from "@/hooks/use-reveal";
+import { FeatureGate } from "@/hooks/use-features";
+import { Button } from "@/components/ui/button";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+
+export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Recarga Já — Recargas TIM, VIVO e CLARO com saldo" },
+      { name: "description", content: "Adicione saldo por Pix uma vez e recarregue TIM, VIVO ou CLARO em um clique." },
+      { property: "og:title", content: "Recarga Já — Recargas com saldo" },
+      { property: "og:description", content: "Carteira com saldo por Pix e recarga em um clique." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(productsQuery),
+  component: Store,
+});
+
+const OPS = ["TIM", "VIVO", "CLARO"] as const;
+
+const FAQ: [string, string][] = [
+  ["Como funciona o saldo?", "Você adiciona saldo por Pix na sua carteira e usa esse saldo para pagar as recargas, sem precisar gerar um Pix a cada compra."],
+  ["Por que pedem meu CPF no depósito?", "O Pix é gerado no seu nome e CPF, como em qualquer cobrança Pix."],
+  ["Quanto tempo demora?", "Depois da compra, sua recarga entra na fila e é processada pela loja."],
+  ["E se eu errar o número?", "Confira o número com DDD antes de confirmar. A recarga vai para o número informado."],
+];
+
+function Store() {
+  const { user } = useSession();
+  useReveal();
+  const look = useAppearance();
+  const hero = look.hero_layout;
+  const { data: products } = useSuspenseQuery(productsQuery);
+
+  return (
+    <div className="relative min-h-screen bg-hero">
+      {look.show_grid && <div className="pointer-events-none absolute inset-x-0 top-0 h-[700px] bg-grid" aria-hidden />}
+      <SiteHeader />
+      <main className="relative mx-auto max-w-6xl px-5">
+        <section className={`grid items-center gap-12 py-14 lg:py-24 ${hero === "form-top" ? "mx-auto max-w-3xl text-center [&_p]:mx-auto" : hero === "form-left" ? "lg:grid-cols-[minmax(0,420px)_1fr]" : "lg:grid-cols-[1fr_minmax(0,420px)]"}`}>
+          <div className={hero === "form-left" ? "lg:order-2" : hero === "form-top" ? "order-2" : ""}>
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              <Zap className="size-3.5" /> Carteira com saldo por Pix
+            </span>
+            <h1 className="mt-5 text-5xl font-extrabold leading-[1.02] sm:text-7xl">
+              Recarregue em <span className="text-primary">um clique.</span>
+            </h1>
+            <p className="mt-5 max-w-lg text-lg text-muted-foreground">
+              Adicione saldo uma vez e recarregue TIM, VIVO ou CLARO sempre que precisar, sem gerar um Pix a cada compra.
+            </p>
+            <div className={`mt-8 flex flex-col gap-3 sm:flex-row ${hero === "form-top" ? "sm:justify-center" : ""}`}>
+              <Button asChild size="lg" className="h-12 px-7 shadow-glow"><Link to="/recargas">Recarregar agora <ArrowRight className="size-4" /></Link></Button>
+              <Button asChild size="lg" variant="secondary" className="h-12 px-7"><Link to={user ? "/conta" : "/entrar"}>{user ? "Minha carteira" : "Criar conta grátis"}</Link></Button>
+            </div>
+            <ul className={`mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm ${hero === "form-top" ? "justify-center" : ""}`}>
+              {[[Wallet, "Saldo na carteira"], [Zap, "Compra instantânea"], [ShieldCheck, "Pix no seu CPF"]].map(([Icon, t]) => {
+                const I = Icon as typeof Wallet;
+                return (
+                  <li key={t as string} className="flex items-center gap-2">
+                    <span className="grid size-8 place-items-center rounded-lg bg-secondary text-primary"><I className="size-4" /></span>
+                    {t as string}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <div className={`relative ${hero === "form-left" ? "lg:order-1" : hero === "form-top" ? "order-1" : ""}`}>
+            <div className="absolute inset-0 -z-0 mx-auto size-72 self-center rounded-full bg-primary/25 blur-3xl" aria-hidden />
+            <div className="relative"><PhoneMockup /></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="ops" className="py-10">
+          <h2 id="ops" className="reveal text-4xl font-extrabold">As três operadoras, num só lugar.</h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-3">
+            {OPS.map((op, i) => {
+              const list = products.filter((p) => p.operator === op);
+              const min = list.length ? Math.min(...list.map((p) => Number(p.face_value))) : null;
+              return (
+                <Link key={op} to="/recargas" search={{ op }} className="reveal surface group p-6 transition hover:-translate-y-1 hover:border-primary/60" style={{ transitionDelay: `${i * 80}ms` }}>
+                  <p className="text-3xl font-extrabold">{op}</p>
+                  <p className="mt-2 text-sm text-muted-foreground">{min === null ? "Sem valores no momento" : `${list.length} ${list.length === 1 ? "valor" : "valores"} · a partir de ${brl(min)}`}</p>
+                  <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-primary">Recarregar {op} <ArrowRight className="size-4 transition group-hover:translate-x-1" /></span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+
+        <section aria-labelledby="porque" className="py-12">
+          <h2 id="porque" className="reveal max-w-xl text-4xl font-extrabold">Feito para quem recarrega sempre.</h2>
+          <div className="mt-8 grid gap-4 md:grid-cols-6 md:grid-rows-2">
+            <div className="reveal surface relative overflow-hidden p-7 md:col-span-3 md:row-span-2">
+              <Wallet className="size-6 text-primary" />
+              <h3 className="mt-4 text-2xl font-bold">Uma carteira, várias recargas</h3>
+              <p className="mt-2 max-w-sm text-muted-foreground">Coloque saldo uma vez e use em TIM, VIVO ou CLARO. Sem copiar Pix toda vez.</p>
+              <div className="mt-8 space-y-2" aria-hidden>
+                {[["Pix recebido", "+ R$ 50,00"], ["Recarga VIVO", "− R$ 20,00"], ["Recarga TIM", "− R$ 15,00"]].map(([a, b]) => (
+                  <div key={a} className="flex items-center justify-between rounded-xl border border-border bg-background/50 px-4 py-3 text-sm"><span>{a}</span><span className="font-bold tabular-nums">{b}</span></div>
+                ))}
+              </div>
+            </div>
+            <div className="reveal surface p-7 md:col-span-3">
+              <Zap className="size-6 text-primary" />
+              <h3 className="mt-4 text-xl font-bold">Compra em um toque</h3>
+              <p className="mt-2 text-muted-foreground">Com saldo na conta, a recarga sai na hora: escolheu, confirmou, pronto.</p>
+            </div>
+            <div className="reveal surface p-7 md:col-span-2">
+              <History className="size-6 text-primary" />
+              <h3 className="mt-4 text-lg font-bold">Histórico completo</h3>
+              <p className="mt-2 text-sm text-muted-foreground">Cada depósito e recarga fica salvo na sua carteira.</p>
+            </div>
+            <div className="reveal surface p-7 md:col-span-1">
+              <Clock className="size-6 text-primary" />
+              <h3 className="mt-4 text-lg font-bold">24h</h3>
+              <p className="mt-2 text-sm text-muted-foreground">Compre quando quiser.</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="como" className="py-12">
+          <h2 id="como" className="reveal text-4xl font-extrabold">Como funciona</h2>
+          <ol className="mt-6 grid gap-4 md:grid-cols-3">
+            {[["Crie sua conta", "Só e-mail e senha."], ["Adicione saldo", "Pague um Pix no seu nome e o saldo entra na hora."], ["Recarregue", "Escolha operadora, valor e número. Pronto."]].map(([t, d], i) => (
+              <li key={t} className="reveal surface p-6" style={{ transitionDelay: `${i * 80}ms` }}>
+                <span className="grid size-9 place-items-center rounded-full bg-primary font-bold text-primary-foreground">{i + 1}</span>
+                <p className="mt-4 text-lg font-semibold">{t}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{d}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <FeatureGate feature="faq_section">
+        <section aria-labelledby="faq" className="mx-auto max-w-3xl py-12 pb-20">
+          <h2 id="faq" className="reveal text-4xl font-extrabold">Perguntas frequentes</h2>
+          <Accordion type="single" collapsible className="surface mt-6 px-6">
+            {FAQ.map(([q, a]) => (
+              <AccordionItem key={q} value={q} className="last:border-b-0">
+                <AccordionTrigger>{q}</AccordionTrigger>
+                <AccordionContent className="text-muted-foreground">{a}</AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </section>
+        </FeatureGate>
+        <section className="reveal surface relative mb-24 overflow-hidden p-10 text-center sm:p-14">
+          <div className="absolute inset-x-0 -top-24 mx-auto size-72 rounded-full bg-primary/25 blur-3xl" aria-hidden />
+          <h2 className="relative text-4xl font-extrabold sm:text-5xl">Seu próximo crédito está a um clique.</h2>
+          <p className="relative mt-3 text-muted-foreground">Crie sua conta grátis e adicione saldo em segundos.</p>
+          <Button asChild size="lg" className="relative mt-8 h-12 px-8 shadow-glow">
+            <Link to={user ? "/conta" : "/entrar"}>{user ? "Adicionar saldo" : "Criar conta grátis"} <ArrowRight className="size-4" /></Link>
+          </Button>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+--- __root.tsx
+import { useFeatureFlags } from "@/hooks/use-features";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  Outlet,
+  useRouterState,
+  Link,
+  createRootRouteWithContext,
+  useRouter,
+  HeadContent,
+  Scripts,
+  type ErrorComponentProps,
+} from "@tanstack/react-router";
+import { useEffect, type ReactNode } from "react";
+
+import { Toaster } from "@/components/ui/sonner";
+import { useQuery } from "@tanstack/react-query";
+import { appearanceQuery, appearanceCss, FONTS } from "@/lib/appearance";
+import { CustomerAppBanner } from "@/components/customer-app";
+import appCss from "../styles.css?url";
+import { reportLovableError } from "../lib/lovable-error-reporting";
+
+function NotFoundComponent() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-7xl font-bold text-foreground">404</h1>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Essa página não existe ou mudou de endereço.
+        </p>
+        <div className="mt-6">
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Voltar para a loja
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  console.error(error);
+  const router = useRouter();
+  const msg = error instanceof Error ? error.message : String((error as { message?: unknown } | null)?.message ?? "");
+  const offline = /fetch failed|failed to fetch|networkerror|load failed|enotfound|getaddrinfo/i.test(msg);
+  useEffect(() => {
+    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+  }, [error]);
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          {offline ? "Loja temporariamente fora do ar" : "Essa página não carregou"}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {offline
+            ? "Não conseguimos falar com o servidor da loja agora. Seu saldo e seus pedidos estão guardados. Tente de novo em alguns minutos."
+            : "Algo deu errado do nosso lado. Tente de novo ou volte para a loja."}
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <button
+            onClick={() => {
+              router.invalidate();
+              reset();
+            }}
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Tentar de novo
+          </button>
+          <a
+            href="/"
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            Voltar para a loja
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { title: "Recarga Já" },
+      { name: "description", content: "Recargas TIM, VIVO e CLARO por Pix" },
+      { name: "author", content: "Lovable" },
+      { property: "og:title", content: "Recarga Já" },
+      { property: "og:description", content: "Recargas TIM, VIVO e CLARO por Pix" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:site", content: "@Lovable" },
+    ],
+    links: [
+      {
+        rel: "stylesheet",
+        href: appCss,
+      },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Space+Grotesk:wght@400;500;700&display=swap" },
+      { rel: "icon", href: "/favicon.png", type: "image/png" },
+    ],
+  }),
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(appearanceQuery).catch(() => null);
+  },
+  shellComponent: RootShell,
+  component: RootComponent,
+  notFoundComponent: NotFoundComponent,
+  errorComponent: ErrorComponent,
+});
+
+function RootShell({ children }: { children: ReactNode }) {
+  return (
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('theme')==='light')document.documentElement.classList.add('light')}catch(e){}" }} />
+        <HeadContent />
+        <script src="https://radiant-research-explorer.lovable.app/api/public/guard.js?site=site-recarga-karen" defer></script>
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+function MaintenanceGate({ children }: { children: ReactNode }) {
+  const { data } = useFeatureFlags();
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  const m = data?.["maintenance_mode"];
+  const storeName = useQuery(appearanceQuery).data?.store_name ?? "Recarga Já";
+  if (!m?.enabled || path.startsWith("/admin")) return <>{children}</>;
+  return (
+    <main className="grid min-h-screen place-items-center bg-hero px-5 text-center">
+      <div className="surface max-w-md p-10">
+        <p className="text-sm uppercase tracking-widest text-primary">{storeName}</p>
+        <h1 className="mt-3 text-3xl font-extrabold">Voltamos já</h1>
+        <p className="mt-3 text-muted-foreground">{String(m.config?.["message"] ?? "Estamos em manutenção.")}</p>
+      </div>
+    </main>
+  );
+}
+
+/** Applies the admin's colors, font, logo (favicon) and default theme to every public page. */
+function SiteTheme() {
+  const { data: a } = useQuery(appearanceQuery);
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  const admin = path.startsWith("/admin");
+  useEffect(() => {
+    if (!a) return;
+    try {
+      if (!localStorage.getItem("theme")) document.documentElement.classList.toggle("light", a.default_theme === "light");
+    } catch { /* ignore */ }
+  }, [a]);
+  if (!a) return null;
+  const font = FONTS[a.font];
+  return (
+    <>
+      {a.enabled && <style dangerouslySetInnerHTML={{ __html: appearanceCss(a) }} />}
+      {a.enabled && font?.google && <link rel="stylesheet" href={`https://fonts.googleapis.com/css2?family=${font.google}&display=swap`} />}
+      {a.enabled && a.logo_data && !admin && <link rel="icon" href={a.logo_data} />}
+      {!admin && <link rel="manifest" href="/manifest.webmanifest" />}
+      {!admin && <link rel="apple-touch-icon" href="/app-icon-180.png" />}
+      {!admin && <meta name="theme-color" content={a.background_color} />}
+    </>
+  );
+}
+
+function RootComponent() {
+  const { queryClient } = Route.useRouteContext();
+  const path = useRouterState({ select: (st) => st.location.pathname });
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <SiteTheme />
+      <MaintenanceGate><Outlet /></MaintenanceGate>
+      {!path.startsWith("/admin") && <CustomerAppBanner />}
+      <Toaster />
+    </QueryClientProvider>
+  );
+}
+--- use-features.tsx
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+
+export type Flag = { key: string; enabled: boolean; config: Record<string, unknown> };
+
+const KEY = ["feature_flags"];
+
+/** All flags, kept live via realtime. On read failure the app falls back to "everything on, no maintenance". */
+export function useFeatureFlags() {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: KEY,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("public_feature_flags");
+      if (error) throw new Error(error.message);
+      return Object.fromEntries((data ?? []).map((f) => [f.key, f as Flag])) as Record<string, Flag>;
+    },
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: 1,
+  });
+  useEffect(() => {
+    const ch = supabase
+      .channel(`feature_flags:${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "feature_flags" }, () => qc.invalidateQueries({ queryKey: KEY }))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [qc]);
+  return q;
+}
+
+export function useFeature(key: string): boolean {
+  const { data } = useFeatureFlags();
+  if (!data) return key !== "maintenance_mode";
+  const maint = data["maintenance_mode"]?.enabled ?? false;
+  if (key === "maintenance_mode") return maint;
+  return !maint && (data[key]?.enabled ?? true);
+}
+
+export function FeatureGate({ feature, children, fallback = null }: { feature: string; children: React.ReactNode; fallback?: React.ReactNode }) {
+  return useFeature(feature) ? <>{children}</> : <>{fallback}</>;
+}
+--- site-header.tsx
+import { Link, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import { Zap } from "lucide-react";
+import { useBalance, useSession } from "@/hooks/use-session";
+import { AccountMenu } from "@/components/account-menu";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { FeatureGate } from "@/hooks/use-features";
+import { useAppearance } from "@/lib/appearance";
+
+export function SiteHeader() {
+  const { user, ready } = useSession();
+  const { data: balance } = useBalance(user?.id);
+  const look = useAppearance();
+  const center = look.header_layout === "center";
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  const mobileNav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = mobileNav.current;
+    const el = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && el) nav.scrollTo({ left: el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2 });
+  }, [path]);
+  return (
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
+      <div className={`mx-auto h-14 max-w-6xl items-center gap-2 px-3 sm:h-16 sm:px-5 ${center ? "grid grid-cols-[1fr_auto_1fr]" : "flex justify-between"}`}>
+        <Link to="/" className={`flex min-w-0 shrink-0 items-center gap-2 font-bold tracking-tight ${center ? "col-start-2 row-start-1 justify-center" : ""}`}>
+          {look.logo_data ? (
+            <img src={look.logo_data} alt={look.store_name} className="h-8 max-w-[140px] object-contain sm:h-9" />
+          ) : (
+            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-glow">
+              <Zap className="size-4" aria-hidden />
+            </span>
+          )}
+          <span className="hidden truncate min-[360px]:inline">{look.store_name}</span>
+        </Link>
+        <nav aria-label="Principal" className={`hidden items-center gap-1 text-sm md:flex ${center ? "col-start-1 row-start-1" : ""}`}>
+          {([["/", "Início"], ["/recargas", "Recargas"], ["/catalogo", "Catálogo"], ["/sobre", "Como funciona"], ["/suporte", "Suporte"]] as const).map(([to, l]) => (
+            <Link key={to} to={to} activeOptions={{ exact: true }} className="rounded-full px-3 py-1.5 text-muted-foreground transition hover:text-foreground" activeProps={{ className: "rounded-full px-3 py-1.5 bg-secondary text-foreground" }}>{l}</Link>
+          ))}
+        </nav>
+        <div className={`flex min-w-0 items-center gap-2 ${center ? "col-start-3 row-start-1 justify-end" : ""}`}>
+        <FeatureGate feature="light_theme"><ThemeToggle /></FeatureGate>
+        {ready && (user ? (
+          <AccountMenu user={user} balance={balance ?? 0} />
+        ) : (
+          <Button asChild size="sm"><Link to="/entrar">Entrar</Link></Button>
+        ))}
+        </div>
+      </div>
+      <nav ref={mobileNav} aria-label="Principal (celular)" className="no-scrollbar flex snap-x gap-1.5 overflow-x-auto border-t border-border/60 px-3 py-2 md:hidden">
+        {([["/", "Início"], ["/recargas", "Recargas"], ["/catalogo", "Catálogo"], ["/sobre", "Como funciona"], ["/suporte", "Suporte"]] as const).map(([to, l]) => (
+          <Link key={to} to={to} activeOptions={{ exact: true }} className="inline-flex min-h-9 shrink-0 snap-start items-center rounded-full border border-border/60 px-3.5 text-[13px] whitespace-nowrap text-muted-foreground" activeProps={{ className: "inline-flex min-h-9 shrink-0 snap-start items-center rounded-full border border-primary/50 px-3.5 text-[13px] whitespace-nowrap bg-secondary text-foreground" }}>{l}</Link>
+        ))}
+      </nav>
+    </header>
+  );
+}
+--- colunas reais de feature_flags (migration 0002)
+1:create table public.feature_flags (
+2-  key text primary key check (key ~ '^[a-z][a-z0-9_]{1,40}$'),
+3-  name text not null,
+4-  description text not null default '',
+5-  category text not null default 'Geral',
+6-  enabled boolean not null default true,
+7-  config jsonb not null default '{}'::jsonb,
+8-  updated_at timestamptz not null default now(),
+9-  updated_by uuid
+10-);
+11:grant select on public.feature_flags to anon, authenticated;
+12:grant insert, update, delete on public.feature_flags to authenticated;
+13:grant all on public.feature_flags to service_role;
+14:alter table public.feature_flags enable row level security;
+15:create policy "flags readable" on public.feature_flags for select to anon, authenticated using (true);
+16:create policy "admin write flags" on public.feature_flags for all to authenticated
+17-  using (public.has_role(auth.uid(),'admin')) with check (public.has_role(auth.uid(),'admin'));
+18-
+19-create table public.audit_log (
+20-  id bigint generated always as identity primary key,
+21-  actor uuid,
+22-  action text not null,
+23-  target text not null,
+24-  old_value jsonb,
+25-  new_value jsonb,
+26-  created_at timestamptz not null default now()
+27-);
+28-create index audit_log_created_idx on public.audit_log(created_at desc);
+--
+48:create trigger feature_flags_audit before insert or update or delete on public.feature_flags
+--- styles.css: primeiras 120 linhas
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design system definition.
+ *
+ * The @theme inline block maps CSS custom properties to Tailwind utility
+ * classes (e.g. --color-primary -> bg-primary, text-primary).
+ *
+ * The :root and .dark blocks define the actual color values using oklch.
+ * All colors MUST use oklch format.
+ *
+ * To add a new semantic color:
+ * 1. Add the variable to :root (light value) and .dark (dark value)
+ * 2. Register it in @theme inline as --color-<name>: var(--<name>)
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+:root {
+  --radius: 0.875rem;
+  --background: oklch(0.985 0.006 160);
+  --foreground: oklch(0.2 0.03 200);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.129 0.042 264.695);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.129 0.042 264.695);
+  --primary: oklch(0.56 0.13 170);
+  --primary-foreground: oklch(0.99 0.01 170);
+  --secondary: oklch(0.968 0.007 247.896);
+  --secondary-foreground: oklch(0.208 0.042 265.755);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.5 0.03 190);
+  --accent: oklch(0.968 0.007 247.896);
+  --accent-foreground: oklch(0.208 0.042 265.755);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --border: oklch(0.91 0.015 165);
+  --input: oklch(0.91 0.015 165);
+  --ring: oklch(0.56 0.13 170);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.984 0.003 247.858);
+  --sidebar-foreground: oklch(0.129 0.042 264.695);
+  --sidebar-primary: oklch(0.208 0.042 265.755);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.968 0.007 247.896);
+  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
+  --sidebar-border: oklch(0.929 0.013 255.508);
+  --sidebar-ring: oklch(0.704 0.04 256.788);
+}
+
+.dark {
+  --background: oklch(0.129 0.042 264.695);
+  --foreground: oklch(0.984 0.003 247.858);
+  --card: oklch(0.208 0.042 265.755);
+  --card-foreground: oklch(0.984 0.003 247.858);
+  --popover: oklch(0.208 0.042 265.755);
+  --popover-foreground: oklch(0.984 0.003 247.858);
+  --primary: oklch(0.929 0.013 255.508);
+  --primary-foreground: oklch(0.208 0.042 265.755);
+  --secondary: oklch(0.279 0.041 260.031);
+  --secondary-foreground: oklch(0.984 0.003 247.858);
+  --muted: oklch(0.279 0.041 260.031);
+  --muted-foreground: oklch(0.704 0.04 256.788);
+  --accent: oklch(0.279 0.041 260.031);
+  --accent-foreground: oklch(0.984 0.003 247.858);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.551 0.027 264.364);
+  --chart-1: oklch(0.488 0.243 264.376);
+### RUN11-END ###
+VPS-EXIT-CODE: 0
