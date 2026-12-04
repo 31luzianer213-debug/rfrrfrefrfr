@@ -1,0 +1,67 @@
+VPS-EXEC started at Fri Dec  4 02:39:41 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN9-START ###"
+echo "--- preset atual"
+cat $D/.output/nitro.json 2>/dev/null | head -5
+cd $D
+echo "--- rebuild com NITRO_PRESET=node-server"
+NITRO_PRESET=node-server npm run build > /tmp/build2.log 2>&1
+echo "build exit: $?"
+tail -6 /tmp/build2.log
+ls -la .output/server/index.mjs 2>/dev/null && echo "NODE-Server OK"
+echo "--- reiniciando servico"
+systemctl restart recargaja
+sleep 5
+systemctl is-active recargaja
+journalctl -u recargaja -n 12 --no-pager | tail -8
+echo "--- teste local 9001"
+curl -s -m 10 -o /tmp/home.html -w "HTTP:%{http_code}\n" http://127.0.0.1:9001/
+head -c 220 /tmp/home.html 2>/dev/null; echo
+echo "--- firewall: liberando 9001 internamente"
+iptables -C INPUT -p tcp --dport 9001 -j ACCEPT 2>/dev/null || iptables -I INPUT -p tcp --dport 9001 -j ACCEPT
+iptables -S INPUT | grep 9001
+echo "### RUN9-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN9-START ###
+--- preset atual
+{
+  "date": "2026-12-04T02:38:01.748Z",
+  "preset": "cloudflare-module",
+  "framework": {
+    "name": "nitro",
+--- rebuild com NITRO_PRESET=node-server
+build exit: 0
+.output/server/_libs/@tanstack/react-router+[...].mjs              717.77 kB │ gzip: 153.39 kB
+
+✓ built in 918ms
+ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+-rw-r--r-- 1 root root 22105 Dec  3 23:39 .output/server/index.mjs
+NODE-Server OK
+--- reiniciando servico
+active
+Dec 03 23:39:48 instance-20260117-0116 node[3463648]:   requireStack: []
+Dec 03 23:39:48 instance-20260117-0116 node[3463648]: }
+Dec 03 23:39:48 instance-20260117-0116 node[3463648]: Node.js v22.23.4
+Dec 03 23:39:48 instance-20260117-0116 systemd[1]: recargaja.service: Main process exited, code=exited, status=1/FAILURE
+Dec 03 23:39:48 instance-20260117-0116 systemd[1]: recargaja.service: Failed with result 'exit-code'.
+Dec 03 23:39:50 instance-20260117-0116 systemd[1]: Stopped Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:39:50 instance-20260117-0116 systemd[1]: Started Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:39:51 instance-20260117-0116 node[3463659]: ➜ Listening on: http://localhost:9001/ (all interfaces)
+--- teste local 9001
+HTTP:200
+<!DOCTYPE html><html lang="pt-BR"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="/assets/styles-DhLRuGQM.css" data-precedence="default"/><li
+--- firewall: liberando 9001 internamente
+-A INPUT -p tcp -m tcp --dport 9001 -j ACCEPT
+### RUN9-END ###
+VPS-EXIT-CODE: 0
