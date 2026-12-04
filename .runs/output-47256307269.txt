@@ -1,0 +1,81 @@
+VPS-EXEC started at Fri Dec  4 03:03:50 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUNB-START ###"
+echo "--- onde usa crypto.randomUUID"
+grep -rn "crypto.randomUUID" $D/src | head -10
+echo "--- onde esta o tracker morto"
+grep -rn "status_site\|registrar_url_site\|fpogebsehxppaglgozcg" $D/src $D/*.ts $D/*.json 2>/dev/null | head -10
+python3 - <<'PYEOF'
+import re, glob
+D = "/opt/recargaja"
+changed = []
+# 1) crypto.randomUUID -> uid() universal (funciona em HTTP e HTTPS)
+UID_HELPER = """function _uid(): string {
+  try {
+    const c = globalThis.crypto as Crypto | undefined;
+    if (c && typeof c.randomUUID === "function") return c.randomUUID();
+    const b = c && typeof c.getRandomValues === "function" ? c.getRandomValues(new Uint8Array(8)) : null;
+    let s = "";
+    if (b) for (const x of b) s += ("0" + x.toString(36)).slice(-2); else s += Math.random().toString(36).slice(2, 10);
+    return s + "-" + Date.now().toString(36);
+  } catch { return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8); }
+}"""
+for f in glob.glob(D + "/src/**/*.{ts,tsx}", recursive=True):
+    s = open(f, encoding='utf-8').read()
+    if "crypto.randomUUID" not in s: continue
+    n = s.count("crypto.randomUUID()")
+    s = s.replace("crypto.randomUUID()", "_uid()")
+    s = s.rstrip() + "\n\n" + UID_HELPER + "\n"
+    open(f, 'w', encoding='utf-8').write(s)
+    changed.append("%s (%d uso(s))" % (f.replace(D+'/',''), n))
+print("randomUUID corrigido em:", changed or "nada")
+
+# 2) tracker morto: neutralizar qualquer fetch/rpc para projetos supabase hardcoded
+for f in glob.glob(D + "/src/**/*.{ts,tsx}", recursive=True):
+    s = open(f, encoding='utf-8').read()
+    o = s
+    s = re.sub(r'fpogebsehxppaglgozcg\.supabase\.co', 'localhost.invalid', s)
+    if s != o:
+        open(f, 'w', encoding='utf-8').write(s)
+        print("tracker neutralizado em:", f.replace(D+'/',''))
+PYEOF
+echo "--- rebuild"
+cd $D
+NITRO_PRESET=node-server npm run build > /tmp/build4.log 2>&1
+echo "build exit: $?"
+tail -3 /tmp/build4.log
+systemctl restart recargaja
+sleep 4
+systemctl is-active recargaja
+curl -s -m 10 -o /tmp/h.html -w "home HTTP:%{http_code}\n" http://127.0.0.1:9001/
+echo "### RUNB-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNB-START ###
+--- onde usa crypto.randomUUID
+/opt/recargaja/src/hooks/use-features.tsx:25:      .channel(`feature_flags:${crypto.randomUUID()}`)
+/opt/recargaja/src/lib/product-images.ts:12:  const path = `${crypto.randomUUID()}.${ext}`;
+/opt/recargaja/src/lib/deposit.server.ts:28:  const txId = `dep_${crypto.randomUUID()}`;
+/opt/recargaja/src/lib/orders.functions.ts:34:    const txId = `site_${crypto.randomUUID()}`;
+/opt/recargaja/src/lib/support-media.tsx:21:  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+/opt/recargaja/src/components/digital-purchases.tsx:42:      .channel(`my-orders:${crypto.randomUUID()}`)
+/opt/recargaja/src/components/support-chat.tsx:61:    const ch = supabase.channel(`my-support:${crypto.randomUUID()}`)
+/opt/recargaja/src/components/order-chat.tsx:30:      .channel(`order:${orderId}:${crypto.randomUUID()}`)
+/opt/recargaja/src/components/admin/admin-app.tsx:104:      .channel(`admin-alerts:${crypto.randomUUID()}`)
+/opt/recargaja/src/components/admin/support-panel.tsx:39:    const ch = supabase.channel(`admin-support:${crypto.randomUUID()}`)
+--- onde esta o tracker morto
+randomUUID corrigido em: nada
+--- rebuild
+build exit: 0
+ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+active
+home HTTP:200
+### RUNB-END ###
+VPS-EXIT-CODE: 0
