@@ -1,0 +1,186 @@
+VPS-EXEC started at Fri Dec  4 02:51:49 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN14-START ###"
+python3 - <<'PYEOF'
+import sys
+ok = True
+def patch(path, pairs):
+    global ok
+    s = open(path, encoding='utf-8').read()
+    for old, new in pairs:
+        c = s.count(old)
+        if c != 1:
+            print("FALHA %s: %d ocorrencias de %r" % (path.split('/')[-1], c, old[:60])); ok = False; return
+        s = s.replace(old, new)
+    open(path, 'w', encoding='utf-8').write(s)
+    print("patched:", path.split('/')[-1])
+
+D = "/opt/recargaja"
+
+# ---------- 1) styles.css: camada de polimento ----------
+CSS_ADD = r"""
+/* ===== polish v2 (design refresh) ===== */
+:root { --radius: 1.05rem; }
+html { scroll-behavior: smooth; }
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+::selection { background: color-mix(in oklab, var(--primary) 32%, transparent); color: var(--foreground); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--primary) 22%, var(--muted)); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in oklab, var(--primary) 38%, var(--muted)); background-clip: padding-box; }
+
+@utility text-gradient {
+  background-image: linear-gradient(94deg, var(--primary) 10%, color-mix(in oklab, var(--primary) 45%, oklch(0.85 0.12 230)) 90%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+@keyframes dot-ping { 0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 55%, transparent); } 75%, 100% { box-shadow: 0 0 0 9px transparent; } }
+.dot-live { animation: dot-ping 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+
+.surface {
+  border: 1px solid color-mix(in oklab, var(--foreground) 7%, transparent);
+  background-image: linear-gradient(180deg, color-mix(in oklab, var(--card) 94%, transparent), color-mix(in oklab, var(--card) 70%, var(--background)) 100%);
+}
+
+button.shadow-glow, a.shadow-glow { transition: box-shadow .25s ease, transform .25s ease; }
+button.shadow-glow:hover, a.shadow-glow:hover { transform: translateY(-1px); box-shadow: 0 16px 48px -12px color-mix(in oklab, var(--primary) 70%, transparent); }
+
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { transition: border-color .2s ease, box-shadow .2s ease; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 22%, transparent); }
+
+.reveal { transition: opacity .6s cubic-bezier(.22,.61,.36,1), transform .6s cubic-bezier(.22,.61,.36,1); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .dot-live, .reveal { animation: none !important; transition: none !important; }
+}
+"""
+s = open(D + "/src/styles.css", encoding='utf-8').read()
+if "polish v2" not in s:
+    open(D + "/src/styles.css", 'w', encoding='utf-8').write(s.rstrip() + "\n" + CSS_ADD)
+    print("patched: styles.css (+polish v2)")
+
+# ---------- 2) button.tsx: cantos e tamanhos ----------
+patch(D + "/src/components/ui/button.tsx", [
+    ("whitespace-nowrap rounded-md text-sm font-medium", "whitespace-nowrap rounded-xl text-sm font-medium"),
+    ('sm: "h-8 rounded-md px-3 text-xs"', 'sm: "h-8 rounded-lg px-3 text-xs"'),
+    ('lg: "h-10 rounded-md px-8"', 'lg: "h-12 rounded-xl px-8"'),
+    ('icon: "h-9 w-9"', 'icon: "h-9 w-9 rounded-xl"'),
+])
+
+# ---------- 3) entrar.tsx: bugs + design ----------
+patch(D + "/src/routes/entrar.tsx", [
+    ('import { toast } from "sonner";', 'import { toast } from "sonner";\nimport { Zap } from "lucide-react";'),
+    ("""    const { error } = mode === "in"
+      ? await supabase.auth.signInWithPassword({ email, password })
+      : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/conta` } });
+    setBusy(false);
+    if (error) toast.error(error.message === "Invalid login credentials" ? "E-mail ou senha incorretos." : error.message);
+    else if (mode === "up") toast.success("Conta criada! Confirme pelo link no seu e-mail e depois entre.");""",
+     """    const errMsg = (m: string) => {
+      const k = (m || "").toLowerCase();
+      if (m === "Invalid login credentials") return "E-mail ou senha incorretos.";
+      if (k.includes("not confirmed")) return "Confirme seu e-mail pelo link que enviamos antes de entrar.";
+      if (k.includes("rate limit")) return "Muitas tentativas seguidas. Aguarde 1 minuto e tente de novo.";
+      if (k.includes("at least 6")) return "A senha precisa ter no mínimo 6 caracteres.";
+      return m;
+    };
+    if (mode === "in") {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      setBusy(false);
+      if (error) toast.error(errMsg(error.message));
+      else toast.success("Bem-vindo de volta!");
+      return;
+    }
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/conta` } });
+    setBusy(false);
+    if (error) { toast.error(errMsg(error.message)); return; }
+    if (data.session) { toast.success("Conta criada! Sua carteira já está pronta."); navigate({ to: "/conta" }); }
+    else toast.success("Conta criada! Confirme pelo link no seu e-mail e depois entre.");"""),
+    ('<form onSubmit={submit} className="surface space-y-5 p-7">', '<form onSubmit={submit} className="surface shadow-card space-y-5 rounded-2xl p-8">'),
+    ("""          <div>
+            <h1 className="text-2xl font-bold">{mode === "in" ? "Bem-vindo de volta" : "Crie sua conta"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Adicione saldo uma vez e recarregue quando quiser.</p>
+          </div>""",
+     """          <div className="text-center">
+            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-glow"><Zap className="size-5" aria-hidden /></span>
+            <h1 className="mt-4 text-2xl font-extrabold tracking-tight">{mode === "in" ? "Bem-vindo de volta" : "Crie sua conta"}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{mode === "in" ? "Entre com o mesmo e-mail de sempre — seu saldo continua aqui." : "Crie sua conta grátis e recarregue em um clique."}</p>
+          </div>"""),
+])
+
+# ---------- 4) index.tsx: hero e cards ----------
+patch(D + "/src/routes/index.tsx", [
+    ("<Zap className=\"size-3.5\" /> Carteira com saldo por Pix", "<span className=\"dot-live size-2 rounded-full bg-primary\" aria-hidden /> Carteira com saldo por Pix"),
+    ('Recarregue em <span className="text-primary">um clique.</span>', 'Recarregue em <span className="text-gradient">um clique.</span>'),
+    ('rounded-lg bg-secondary text-primary', 'rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20'),
+    ('className="reveal surface group p-6 transition hover:-translate-y-1 hover:border-primary/60"', 'className="reveal surface group p-6 transition hover:-translate-y-1 hover:border-primary/60 hover:shadow-glow"'),
+])
+
+# ---------- 5) use-session.ts: saldo sempre fresco ----------
+patch(D + "/src/hooks/use-session.ts", [
+    ("""  return useQuery({
+    queryKey: ["balance", userId],
+    enabled: !!userId,""",
+     """  return useQuery({
+    queryKey: ["balance", userId],
+    enabled: !!userId,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30_000,"""),
+])
+
+if ok: print("PATCH-TUDO-OK")
+else: print("PATCH-COM-FALHA"); sys.exit(1)
+PYEOF
+if [ $? -eq 0 ]; then
+  echo "--- rebuild"
+  cd $D
+  NITRO_PRESET=node-server npm run build > /tmp/build3.log 2>&1
+  echo "build exit: $?"
+  tail -4 /tmp/build3.log
+  echo "--- restart + testes"
+  systemctl restart recargaja
+  sleep 4
+  systemctl is-active recargaja
+  curl -s -m 10 -o /tmp/h.html -w "home HTTP:%{http_code} bytes:%{size_download}\n" http://127.0.0.1:9001/
+  grep -a -c "text-gradient\|dot-live" /tmp/h.html || true
+  curl -s -m 10 -o /tmp/e.html -w "entrar HTTP:%{http_code} bytes:%{size_download}\n" http://127.0.0.1:9001/entrar
+  grep -a -o "mesmo e-mail de sempre" /tmp/e.html | head -1
+  grep -a -o "Continuar com Google" /tmp/e.html | head -1 || echo "google: AUSENTE (correto)"
+  journalctl -u recargaja -n 6 --no-pager | tail -4
+fi
+echo "### RUN14-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN14-START ###
+patched: styles.css (+polish v2)
+patched: button.tsx
+patched: entrar.tsx
+patched: index.tsx
+patched: use-session.ts
+PATCH-TUDO-OK
+--- rebuild
+build exit: 0
+✓ built in 862ms
+ℹ Generated .output/nitro.json
+
+[nitro] ✔ You can preview this build using npx vite preview
+--- restart + testes
+active
+home HTTP:200 bytes:32459
+1
+entrar HTTP:200 bytes:12401
+mesmo e-mail de sempre
+Dec 03 23:52:04 instance-20260117-0116 systemd[1]: recargaja.service: Succeeded.
+Dec 03 23:52:04 instance-20260117-0116 systemd[1]: Stopped Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:52:04 instance-20260117-0116 systemd[1]: Started Recarga Ja (sistema novo, porta 9001).
+Dec 03 23:52:04 instance-20260117-0116 node[3466153]: ➜ Listening on: http://localhost:9001/ (all interfaces)
+### RUN14-END ###
+VPS-EXIT-CODE: 0
