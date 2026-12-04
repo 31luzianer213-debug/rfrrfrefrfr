@@ -1,0 +1,210 @@
+VPS-EXEC started at Fri Dec  4 02:48:20 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+D=/opt/recargaja
+echo "### RUN12-START ###"
+echo "--- o que a home SSR renderizou (marcadores)"
+grep -a -o "Recarregue em\|um clique\|Something went wrong\|Ops\|Erro\|error-page\|异常" /tmp/home.html 2>/dev/null | sort | uniq -c
+echo "--- status SSR de cada rota"
+for p in / /entrar /recargas /conta /catalogo /sobre /suporte /admin; do
+  printf "%-12s " "$p"; curl -s -m 10 -o /tmp/pg.html -w "HTTP:%{http_code} bytes:%{size_download}\n" "http://127.0.0.1:9001$p"
+done
+echo "--- conteudo da pagina de erro? (primeiro trecho de /conta sem auth)"
+curl -s -m 10 http://127.0.0.1:9001/conta | grep -a -o "Something went wrong\|carregando\|Entrar\|min-h-screen" | head -5
+echo "--- RPC public_feature_flags existe?"
+cd $D
+python3 - <<'PYEOF'
+import json, urllib.request
+env={}
+for line in open('/opt/recargaja/.env'):
+    line=line.strip()
+    if not line or '=' not in line: continue
+    k,v=line.split('=',1); env[k]=v.strip().strip('"').strip("'")
+url=env['SUPABASE_URL']; pub=env['SUPABASE_PUBLISHABLE_KEY']
+def post(path, body=None):
+    try:
+        data=json.dumps(body or {}).encode()
+        req=urllib.request.Request(url+path, data=data, headers={'apikey':pub,'Authorization':'Bearer '+pub,'Content-Type':'application/json','Prefer':'return=representation'})
+        r=urllib.request.urlopen(req,timeout=15)
+        print(path,"->",r.status, r.read(500).decode()[:400])
+    except Exception as e:
+        body=""
+        if hasattr(e,'read'):
+            try: body=e.read(300).decode()
+            except: pass
+        print(path,"-> ERRO",repr(e)[:70], body[:250])
+post('/rest/v1/rpc/public_feature_flags')
+post('/rest/v1/feature_flags?select=key,enabled&limit=15')
+PYEOF
+echo "--- styles.css completo (linhas 120-450)"
+sed -n '120,450p' $D/src/styles.css
+echo "### RUN12-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN12-START ###
+--- o que a home SSR renderizou (marcadores)
+      1 Recarregue em
+      4 um clique
+--- status SSR de cada rota
+/            HTTP:200 bytes:32666
+/entrar      HTTP:200 bytes:11701
+/recargas    HTTP:200 bytes:26874
+/conta       HTTP:200 bytes:18877
+/catalogo    HTTP:200 bytes:28900
+/sobre       HTTP:200 bytes:18743
+/suporte     HTTP:200 bytes:11879
+/admin       HTTP:200 bytes:6969
+--- conteudo da pagina de erro? (primeiro trecho de /conta sem auth)
+min-h-screen
+--- RPC public_feature_flags existe?
+/rest/v1/rpc/public_feature_flags -> 200 [{"key":"store_purchase","enabled":true,"config":{}}, 
+ {"key":"wallet_deposit","enabled":true,"config":{}}, 
+ {"key":"customer_signup","enabled":true,"config":{}}, 
+ {"key":"password_reset","enabled":true,"config":{}}, 
+ {"key":"faq_section","enabled":true,"config":{}}, 
+ {"key":"deposit_bonus","enabled":true,"config":{}}, 
+ {"key":"gift_cards","enabled":true,"config":{}}, 
+ {"key":"telegram_bot"
+/rest/v1/feature_flags?select=key,enabled&limit=15 -> ERRO <HTTPError 400: 'Bad Request'> {"code":"23502","details":"Failing row contains (184, null, flag.create, null, null, {\"config\": {}, \"enabled\": true}, 2026-12-04 02:48:27.009415+00).","hint":null,"message":"null value in column \"target\" of relation \"audit_log\" violates not-n
+--- styles.css completo (linhas 120-450)
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.208 0.042 265.755);
+  --sidebar-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-accent: oklch(0.279 0.041 260.031);
+  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+  }
+}
+
+/* Recarga Já theme: deep ink + electric lime */
+:root {
+  --background: oklch(0.16 0.02 260);
+  --foreground: oklch(0.96 0.01 260);
+  --card: oklch(0.21 0.025 260);
+  --card-foreground: oklch(0.96 0.01 260);
+  --popover: oklch(0.21 0.025 260);
+  --popover-foreground: oklch(0.96 0.01 260);
+  --primary: oklch(0.88 0.2 128);
+  --primary-foreground: oklch(0.18 0.03 260);
+  --secondary: oklch(0.27 0.03 260);
+  --secondary-foreground: oklch(0.96 0.01 260);
+  --muted: oklch(0.25 0.025 260);
+  --muted-foreground: oklch(0.7 0.02 260);
+  --accent: oklch(0.3 0.04 260);
+  --accent-foreground: oklch(0.96 0.01 260);
+  --border: oklch(0.32 0.03 260);
+  --input: oklch(0.32 0.03 260);
+  --ring: oklch(0.88 0.2 128);
+  --radius: 0.9rem;
+}
+body { font-family: "Space Grotesk", system-ui, sans-serif; }
+
+:root {
+  --gradient-hero: radial-gradient(1200px 500px at 15% -10%, color-mix(in oklab, var(--primary) 22%, transparent), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, color-mix(in oklab, oklch(0.7 0.15 230) 18%, transparent), transparent 60%);
+  --shadow-glow: 0 10px 40px -12px color-mix(in oklab, var(--primary) 55%, transparent);
+  --shadow-card: 0 1px 0 0 color-mix(in oklab, var(--foreground) 6%, transparent) inset, 0 20px 40px -24px oklch(0 0 0 / 0.6);
+}
+@utility bg-hero { background-image: var(--gradient-hero); }
+@utility shadow-glow { box-shadow: var(--shadow-glow); }
+@utility shadow-card { box-shadow: var(--shadow-card); }
+@utility surface {
+  background-color: color-mix(in oklab, var(--card) 85%, transparent);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 8px);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Light theme — designed separately: warm paper + deep ink, lime used as ink-safe olive */
+.light {
+  --background: oklch(0.975 0.008 110);
+  --foreground: oklch(0.2 0.03 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.03 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.03 260);
+  --primary: oklch(0.52 0.15 135);
+  --primary-foreground: oklch(0.99 0.01 120);
+  --secondary: oklch(0.94 0.015 115);
+  --secondary-foreground: oklch(0.25 0.03 260);
+  --muted: oklch(0.94 0.012 115);
+  --muted-foreground: oklch(0.46 0.025 260);
+  --accent: oklch(0.93 0.03 125);
+  --accent-foreground: oklch(0.25 0.03 260);
+  --border: oklch(0.89 0.015 115);
+  --input: oklch(0.89 0.015 115);
+  --ring: oklch(0.52 0.15 135);
+  --shadow-card: 0 1px 2px oklch(0.2 0.03 260 / 0.06), 0 16px 32px -20px oklch(0.2 0.03 260 / 0.18);
+}
+@theme inline {
+  --font-display: "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.025em; }
+html { transition: background-color 200ms; }
+@utility bg-grid {
+  background-image: linear-gradient(color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+}
+@utility reveal {
+  opacity: 0; transform: translateY(16px);
+  transition: opacity 500ms var(--ease-out-soft), transform 500ms var(--ease-out-soft);
+  &[data-shown] { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
+@keyframes float-y { 50% { transform: translateY(-8px); } }
+@utility animate-float { animation: float-y 6s ease-in-out infinite; }
+
+#lovable-badge {
+  display: none !important;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+img,
+video,
+svg,
+canvas {
+  max-width: 100%;
+}
+### RUN12-END ###
+VPS-EXIT-CODE: 0
