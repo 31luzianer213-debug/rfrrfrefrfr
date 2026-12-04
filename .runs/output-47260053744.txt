@@ -1,0 +1,44 @@
+VPS-EXEC started at Fri Dec  4 03:33:20 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNI-START: retoque final ###"
+. /opt/supabase-local/.secrets.env
+docker exec supa-db psql -U postgres << 'SQL'
+-- conta do dono herda o saldo e historico do CSV (luzianer213: saldo 825, 11 recargas, 6 deps pagos, 140 depositado)
+UPDATE users SET saldo=825, importado=true,
+  legacy='{"recargas":11,"depositos_pagos":6,"total_depositado":140,"compras_catalogo":3,"cadastro":"22/10/2026 23:34","ultimo_acesso":"03/12/2026 11:56"}'::jsonb
+WHERE email='luzianer213@gmail.com';
+SELECT email, saldo, role, importado FROM users WHERE role='admin';
+SQL
+echo "--- status final de TUDO"
+echo -n "loja (9001): "; systemctl is-active loja
+echo -n "sistema velho recargaja: "; systemctl is-enabled recargaja 2>/dev/null || echo "disabled (backup em /opt/recargaja)"
+echo -n "postgres local: "; docker inspect -f '{{.State.Status}}' supa-db
+echo -n "vivogigas/9000 (mercado): "; docker inspect -f '{{.State.Status}}' comercial-falcao-caddy-1
+echo -n "evolution (8080): "; docker inspect -f '{{.State.Status}}' evolution_api
+echo -n "nginx: "; systemctl is-active nginx
+echo "--- resumo do banco"
+docker exec supa-db psql -U postgres -tAc "SELECT 'clientes_csv: ' || count(*) FROM clientes_csv UNION ALL SELECT 'produtos: ' || count(*) FROM products UNION ALL SELECT 'users: ' || count(*) FROM users"
+curl -s -m 10 http://127.0.0.1:9001/api/publico | python3 -c "import json,sys; d=json.load(sys.stdin); print('API ok | loja aberta:', d['lojaAberta'], '| produtos:', len(d['produtos']))"
+echo "### RUNI-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNI-START: retoque final ###
+--- status final de TUDO
+loja (9001): active
+sistema velho recargaja: disabled
+disabled (backup em /opt/recargaja)
+postgres local: running
+vivogigas/9000 (mercado): running
+evolution (8080): running
+nginx: active
+--- resumo do banco
+clientes_csv: 67
+produtos: 9
+users: 2
+API ok | loja aberta: True | produtos: 9
+### RUNI-END ###
+VPS-EXIT-CODE: 0
