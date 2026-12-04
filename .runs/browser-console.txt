@@ -1,45 +1,11 @@
+[REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/status_site :: net::ERR_NAME_NOT_RESOLVED
+[console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+[REQFAIL] https://fpogebsehxppaglgozcg.supabase.co/rest/v1/rpc/registrar_url_site :: net::ERR_NAME_NOT_RESOLVED
+[console.error] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
 ===== TEXTO VISIVEL =====
-⚡
-Recarga BR
-Início
-Recargas
-Carteira
-Suporte
-Entrar
-Carteira com saldo por Pix
-Recarregue em um clique.
+RECARGA BR
 
-Adicione saldo uma vez e recarregue CLARO, TIM, VIVO sempre que precisar — sem gerar Pix a cada compra.
+Voltamos já
 
-✓
-Cadastro grátis
-⚡
-Compra instantânea
-🔒
-Saldo seguro
-🕒
-24h no site
-Recarregar agora →
-Criar conta grátis
-CLARO
-TIM
-VIVO
-R$ 20,00
-por R$ 20,00
-R$ 30,00
-por R$ 30,00
-R$ 50,00
-por R$ 50,00
-Comprar com saldo
-Entre para comprar
-
-Escolha o valor, digite o número e confirme — sai direto do seu saldo.
-
-⚡ Um clique
-
-Com saldo na conta, escolheu, confirmou, pronto.
-
-📊 Histórico completo
-
-Depó
+🚨 FECHADO 🚨 voltamos amanhã às 6:00 am
 ===== screenshot salvo =====
