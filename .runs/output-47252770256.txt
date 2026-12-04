@@ -1,0 +1,204 @@
+VPS-EXEC started at Fri Dec  4 02:35:38 UTC 2026
+===== PROBE: metodos de auth do sshd =====
+Permission denied (publickey,password).
+===== fim probe =====
+===== SCRIPT ENVIADO =====
+set -u
+B=/root/deploy-inspect/backupzip
+D=/opt/recargaja
+echo "### RUN7-START ###"
+echo "--- 0) ultima caca por service key no backup"
+grep -rln "sb_secret_\|SERVICE_ROLE" $B 2>/dev/null | head -5 || echo "nada"
+echo "--- .lovable/project.json:"
+cat $B/.lovable/project.json 2>/dev/null | head -15
+echo "--- 1) copiando sistema"
+rm -rf $D && mkdir -p $D
+cp -a $B/. $D/
+mkdir -p $D/dados
+cp /root/clientes_v2.csv $D/dados/ && echo "csv copiado: $(wc -l < $D/dados/clientes_v2.csv) linhas"
+echo "--- 2) patches (sem google + import csv)"
+python3 - <<'PYEOF'
+ok = True
+def patch(path, pairs, append=None):
+    global ok
+    s = open(path, encoding='utf-8').read()
+    for old, new in pairs:
+        c = s.count(old)
+        if c != 1:
+            print("FALHA %s: %d ocorrencias de %r" % (path, c, old[:70])); ok = False; return
+        s = s.replace(old, new)
+    if append:
+        s = s.rstrip() + "\n\n" + append + "\n"
+    open(path, 'w', encoding='utf-8').write(s)
+    print("patched:", path)
+
+D = "/opt/recargaja"
+
+GOOGLE_FUNC = """  async function google() {
+    setBusy(true);
+    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: `${window.location.origin}/entrar` });
+    if (r.error) { setBusy(false); toast.error("Não foi possível entrar com o Google. Tente de novo."); return; }
+    if (r.redirected) return;
+    setBusy(false);
+  }
+
+"""
+GOOGLE_JSX = """          <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" /></div>
+          <Button type="button" variant="outline" size="lg" className="w-full gap-2" disabled={busy} onClick={google}>
+            <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.6 3.9-5.4 3.9-3.3 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+            Continuar com Google
+          </Button>
+"""
+patch(D + "/src/routes/entrar.tsx", [
+    ('import { lovable } from "@/integrations/lovable/index";\n', ''),
+    (GOOGLE_FUNC, ''),
+    (GOOGLE_JSX, ''),
+])
+
+CLAIM_FN = """export const claimImported = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: u } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const email = (u?.user?.email ?? "").trim().toLowerCase();
+    if (!email) return { claimed: false };
+    const key = "import:v2:" + email;
+    const { data: row } = await supabaseAdmin.from("settings").select("value").eq("key", key).maybeSingle();
+    if (!row?.value) return { claimed: false };
+    let imp: any = {};
+    try { imp = JSON.parse(row.value); } catch { return { claimed: false }; }
+    if (imp.claimed) return { claimed: false };
+    const saldo = Number(imp.saldo ?? 0);
+    if (saldo > 0) {
+      const { data: w } = await supabaseAdmin.from("wallets").select("balance").eq("user_id", context.userId).maybeSingle();
+      if (!w) {
+        await supabaseAdmin.from("wallets").insert({ user_id: context.userId, balance: saldo });
+      } else if (Number(w.balance) === 0) {
+        await supabaseAdmin.from("wallets").update({ balance: saldo }).eq("user_id", context.userId);
+      }
+    }
+    const total = Number(imp.total_depositado ?? 0);
+    if (total >= 5 && total <= 1000) {
+      const { count } = await supabaseAdmin.from("deposits").select("id", { count: "exact", head: true }).eq("user_id", context.userId).eq("status", "paid");
+      if (!count) {
+        await supabaseAdmin.from("deposits").insert({ user_id: context.userId, amount: total, status: "paid", payer_name: String(imp.nome || "Importado").slice(0, 120), payer_cpf: "" });
+      }
+    }
+    imp.claimed = true;
+    imp.claimed_user_id = context.userId;
+    imp.claimed_at = new Date().toISOString();
+    await supabaseAdmin.from("settings").update({ value: JSON.stringify(imp) }).eq("key", key);
+    return { claimed: true, saldo };
+  });"""
+
+patch(D + "/src/lib/wallet.functions.ts", [], append=CLAIM_FN)
+
+patch(D + "/src/hooks/use-session.ts", [(
+    """    queryFn: async () => {
+      const { data, error } = await supabase.from("wallets").select("balance").eq("user_id", userId!).maybeSingle();""",
+    """    queryFn: async () => {
+      try { const { claimImported } = await import("@/lib/wallet.functions"); await claimImported(); } catch {}
+      const { data, error } = await supabase.from("wallets").select("balance").eq("user_id", userId!).maybeSingle();""",
+)])
+
+if ok:
+    print("PATCH-TUDO-OK")
+else:
+    print("PATCH-COM-FALHA")
+PYEOF
+echo "--- 3) .env do deploy"
+cp $B/.env $D/.env
+cat >> $D/.env << 'ENVEOF'
+SUPABASE_SERVICE_ROLE_KEY=TROCAR-PELA-CHAVE-REAL
+PORT=9001
+HOST=0.0.0.0
+NITRO_PORT=9001
+ENVEOF
+sed -E 's/=.*/=<ok>/' $D/.env | tail -8
+chmod 600 $D/.env
+echo "--- 4) npm install (vai demorar)"
+cd $D
+npm install --no-audit --no-fund > /tmp/npminstall.log 2>&1
+RC=$?
+echo "npm install exit: $RC"
+tail -12 /tmp/npminstall.log
+if [ $RC -ne 0 ]; then
+  echo "--- tentando com --legacy-peer-deps"
+  npm install --no-audit --no-fund --legacy-peer-deps >> /tmp/npminstall.log 2>&1
+  echo "npm install (2a tentativa) exit: $?"
+  tail -8 /tmp/npminstall.log
+fi
+echo "--- 5) tabelas visiveis no supabase (DB intacto?)"
+python3 - <<'PYEOF'
+import json, urllib.request
+env={}
+for line in open('/opt/recargaja/.env'):
+    line=line.strip()
+    if not line or '=' not in line: continue
+    k,v=line.split('=',1); env[k]=v.strip().strip('"').strip("'")
+url=env['SUPABASE_URL']; pub=env['SUPABASE_PUBLISHABLE_KEY']
+try:
+    req=urllib.request.Request(url+'/rest/v1/', headers={'apikey':pub,'Authorization':'Bearer '+pub})
+    spec=json.load(urllib.request.urlopen(req,timeout=20))
+    defs=sorted(spec.get('definitions',{}).keys())
+    print("tabelas anon-visiveis:", len(defs))
+    for t in defs: print("  ", t)
+except Exception as e:
+    print("ERRO:", repr(e)[:150])
+PYEOF
+echo "### RUN7-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUN7-START ###
+--- 0) ultima caca por service key no backup
+/root/deploy-inspect/backupzip/src/integrations/supabase/auth-middleware.ts
+/root/deploy-inspect/backupzip/src/integrations/supabase/client.server.ts
+/root/deploy-inspect/backupzip/src/integrations/supabase/client.ts
+--- .lovable/project.json:
+{
+  "schemaVersion": 1,
+  "template": "tanstack_start_ts_current",
+  "revision": "tanstack_start_ts_current-3341755609d5"
+}
+--- 1) copiando sistema
+csv copiado: 68 linhas
+--- 2) patches (sem google + import csv)
+patched: /opt/recargaja/src/routes/entrar.tsx
+patched: /opt/recargaja/src/lib/wallet.functions.ts
+patched: /opt/recargaja/src/hooks/use-session.ts
+PATCH-TUDO-OK
+--- 3) .env do deploy
+SUPABASE_URL=<ok>
+VITE_SUPABASE_PROJECT_ID=<ok>
+VITE_SUPABASE_PUBLISHABLE_KEY=<ok>
+VITE_SUPABASE_URL=<ok>
+SUPABASE_SERVICE_ROLE_KEY=<ok>
+PORT=<ok>
+HOST=<ok>
+NITRO_PORT=<ok>
+--- 4) npm install (vai demorar)
+npm install exit: 1
+npm error Cannot read properties of null (reading 'edgesOut')
+npm notice
+npm notice New major version of npm available! 10.9.9 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-04T02_35_42_395Z-debug-0.log
+--- tentando com --legacy-peer-deps
+npm install (2a tentativa) exit: 0
+npm warn deprecated @esbuild-kit/esm-loader@2.6.5: Merged into tsx: https://tsx.hirok.io
+npm warn deprecated @esbuild-kit/core-utils@3.3.2: Merged into tsx: https://tsx.hirok.io
+npm warn deprecated domexception@4.0.0: Use your platform's native DOMException instead
+npm warn deprecated tsconfck@3.1.6: unmaintained
+npm warn deprecated recharts@2.15.4: 1.x and 2.x branches are no longer active. Bump to Recharts v3 to receive latest features and bugfixes. See https://github.com/recharts/recharts/wiki/3.0-migration-guide
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 538 packages in 21s
+--- 5) tabelas visiveis no supabase (DB intacto?)
+ERRO: <HTTPError 401: 'Unauthorized'>
+### RUN7-END ###
+VPS-EXIT-CODE: 0
