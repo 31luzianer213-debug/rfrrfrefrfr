@@ -1,0 +1,142 @@
+VPS-EXEC started at Fri Dec  4 03:15:50 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUND-START ###"
+echo "--- config atual do db: listen_addresses e hba"
+docker exec supa-db psql -U postgres -tAc "show listen_addresses;" 2>/dev/null || true
+docker exec supa-db psql -U postgres -tAc "show hba_file;" 2>/dev/null || true
+docker exec supa-db sh -c 'cat $(psql -U postgres -tAc "show hba_file;" | tr -d " ") 2>/dev/null | grep -v "^#" | head -12' || true
+echo "--- storage: erro completo (primeiras linhas)"
+docker logs supa-storage 2>&1 | head -14
+echo ""
+echo "--- aplicando correcoes no compose"
+cd /opt/supabase-local
+python3 - <<'PYEOF'
+s = open('docker-compose.yml').read()
+# 1) postgres escutando em todas as interfaces
+s = s.replace(
+  "command: postgres -c wal_level=logical -c max_wal_senders=20 -c max_replication_slots=10 -c max_connections=200",
+  "command: postgres -c wal_level=logical -c max_wal_senders=20 -c max_replication_slots=10 -c max_connections=200 -c listen_addresses=*")
+# 2) realtime precisa de RLIMIT_NOFILE
+s = s.replace("      PORT: 4000", "      PORT: 4000\n      RLIMIT_NOFILE: \"1048576\"")
+open('docker-compose.yml','w').write(s)
+print("compose atualizado")
+PYEOF
+grep -n "listen_addresses\|RLIMIT" docker-compose.yml
+echo "--- restart total"
+docker compose down 2>&1 | tail -3
+docker compose up -d 2>&1 | tail -8
+sleep 30
+echo "--- containers"
+docker ps --format '{{.Names}} -> {{.Status}}' | grep supa
+echo "--- health checks"
+. ./.secrets.env
+echo -n "auth: "; curl -s -m 8 http://127.0.0.1:8000/auth/v1/health | head -c 130; echo
+echo -n "rest: "; curl -s -m 8 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" http://127.0.0.1:8000/rest/v1/ | head -c 130; echo
+echo "--- quem ainda reinicia, logs"
+for c in supa-auth supa-storage supa-realtime supa-rest; do
+  st=$(docker inspect -f '{{.State.Status}}' $c 2>/dev/null || echo "n/a")
+  echo "== $c: $st"
+  if [ "$st" != "running" ]; then docker logs $c 2>&1 | tail -6; fi
+done
+echo "### RUND-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUND-START ###
+--- config atual do db: listen_addresses e hba
+localhost
+/var/lib/postgresql/data/pg_hba.conf
+
+
+
+
+local   all             all                                     trust
+host    all             all             127.0.0.1/32            trust
+host    all             all             ::1/128                 trust
+local   replication     all                                     trust
+host    replication     all             127.0.0.1/32            trust
+host    replication     all             ::1/128                 trust
+
+host all all all scram-sha-256
+--- storage: erro completo (primeiras linhas)
+/app/dist/config.js:58
+    throw new Error(`${key} is undefined`);
+    ^
+
+Error: PGRST_JWT_SECRET is undefined
+    at getConfigFromEnv (/app/dist/config.js:58:11)
+    at getConfigFromEnv (/app/dist/config.js:56:14)
+    at getOptionalIfMultitenantConfigFromEnv (/app/dist/config.js:63:124)
+    at getConfig (/app/dist/config.js:115:16)
+    at Object.<anonymous> (/app/dist/internal/monitoring/logger.js:42:112)
+    at Module._compile (node:internal/modules/cjs/loader:1469:14)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+
+--- aplicando correcoes no compose
+compose atualizado
+6:    command: postgres -c wal_level=logical -c max_wal_senders=20 -c max_replication_slots=10 -c max_connections=200 -c listen_addresses=*
+80:      RLIMIT_NOFILE: "1048576"
+--- restart total
+ Container supa-db  Removed
+ Network supabase-local_default  Removing
+ Network supabase-local_default  Removed
+ Container supa-realtime  Starting
+ Container supa-auth  Starting
+ Container supa-rest  Started
+ Container supa-auth  Started
+ Container supa-storage  Started
+ Container supa-kong  Starting
+ Container supa-realtime  Started
+ Container supa-kong  Started
+--- containers
+supa-kong -> Up 30 seconds (healthy)
+supa-storage -> Restarting (1) 9 seconds ago
+supa-realtime -> Restarting (1) 9 seconds ago
+supa-auth -> Restarting (1) 1 second ago
+supa-rest -> Restarting (1) 1 second ago
+supa-db -> Up 36 seconds (healthy)
+--- health checks
+auth: {
+  "message":"name resolution failed",
+  "request_id":"43cd942e1642271bef222b58b0947a6d"
+}
+rest: {
+  "message":"name resolution failed",
+  "request_id":"a862835881649c7f8948f36c46e55c17"
+}
+--- quem ainda reinicia, logs
+== supa-auth: restarting
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:16:17Z"}
+{"args":[0.012478897],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:16:17Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: failed SASL auth (FATAL: password authentication failed for user \"supabase_auth_admin\" (SQLSTATE 28P01))","time":"2026-12-04T03:16:17Z"}
+{"level":"info","msg":"Go runtime metrics collection started","time":"2026-12-04T03:16:30Z"}
+{"args":[0.018537525],"component":"pop","level":"info","msg":"%.4f seconds","time":"2026-12-04T03:16:30Z"}
+{"level":"fatal","msg":"running db migrations: Migrator: problem creating schema migrations: couldn't start a new transaction: could not create new transaction: failed to connect to `host=db user=supabase_auth_admin database=postgres`: failed SASL auth (FATAL: password authentication failed for user \"supabase_auth_admin\" (SQLSTATE 28P01))","time":"2026-12-04T03:16:30Z"}
+== supa-storage: restarting
+    at Module._extensions..js (node:internal/modules/cjs/loader:1548:10)
+    at Module.load (node:internal/modules/cjs/loader:1288:32)
+    at Module._load (node:internal/modules/cjs/loader:1104:12)
+    at Module.require (node:internal/modules/cjs/loader:1311:19)
+
+Node.js v20.18.1
+== supa-realtime: restarting
+    (elixir 1.17.3) lib/module/parallel_checker.ex:112: Module.ParallelChecker.verify/1
+    (elixir 1.17.3) lib/code.ex:572: Code.validated_eval_string/3
+
+Runtime terminating during boot ({#{message=><<101,110,118,105,114,111,110,109,101,110,116,32,118,97,114,105,97,98,108,101,32,83,69,67,82,69,84,95,75,69,89,95,66,65,83,69,32,105,115,32,109,105,115,115,105,110,103,46,10,89,111,117,32,99,97,110,32,103,101,110,101,114,97,116,101,32,111,110,101,32,98,121,32,99,97,108,108,105,110,103,58,32,109,105,120,32,112,104,120,46,103,101,110,46,115,101,99,114,101,116,10>>,'__struct__'=>'Elixir.RuntimeError','__exception__'=>true},[{elixir_eval,'__FILE__',1,[{file,"/app/releases/2.34.2/runtime.exs"},{line,75}]},{elixir,eval_external_handler,3,[{file,"src/elixir.erl"},{line,386},{error_info,#{module=>'Elixir.Exception'}}]},{erl_eval,do_apply,7,[{file,"erl_eval.erl"},{line,904}]},{erl_eval,expr,6,[{file,"erl_eval.erl"},{line,648}]},{erl_eval,exprs,6,[{file,"erl_eval.erl"},{line,271}]},{elixir,eval_forms,4,[{file,"src/elixir.erl"},{line,364}]},{'Elixir.Module.ParallelChecker',verify,1,[{file,"lib/module/parallel_checker.ex"},{line,112}]},{'Elixir.Code',validated_eval_string,3,[
+
+Crash dump is being written to: /tmp/erl_crash.dump...done
+== supa-rest: restarting
+04/Dec/2026:03:16:30 +0000: Retrying listening for database notifications in 1 seconds...
+04/Dec/2026:03:16:30 +0000: Failed to establish a connection. {"code":"PGRST000","details":"connection to server at \"db\" (172.28.0.2), port 5432 failed: FATAL:  password authentication failed for user \"authenticator\"\n","hint":null,"message":"Database connection error."}
+postgrest: 04/Dec/2026:03:16:30 +0000: Failed to query the PostgreSQL version. {"code":"PGRST000","details":"connection to server at \"db\" (172.28.0.2), port 5432 failed: FATAL:  password authentication failed for user \"authenticator\"\n","hint":null,"message":"Database connection error."}
+Uncaught exception ghc-internal:GHC.Internal.IO.Exception.SomeAsyncException:
+
+thread killed
+### RUND-END ###
+VPS-EXIT-CODE: 0
