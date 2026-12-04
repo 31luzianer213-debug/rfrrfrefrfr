@@ -1,0 +1,104 @@
+VPS-EXEC started at Fri Dec  4 03:11:53 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNC3-START ###"
+python3 - <<'PYEOF' > /tmp/pgtags.txt
+import json, urllib.request
+seen = {}
+for page in range(1, 5):
+    try:
+        url = f"https://registry.hub.docker.com/v2/repositories/supabase/postgrest/tags?page_size=100&page={page}"
+        d = json.load(urllib.request.urlopen(url, timeout=20))
+    except Exception as e:
+        print("ERR", page, e); break
+    res = d.get('results', [])
+    if not res: break
+    for t in res:
+        arm = any(i.get('architecture') == 'arm64' for i in t.get('images', []))
+        if arm: seen[t['name']] = True
+print("\n".join(sorted(seen)))
+PYEOF
+echo "--- tags arm64 encontradas:"
+cat /tmp/pgtags.txt
+TAG=""
+for cand in $(grep -E "^v1[23]" /tmp/pgtags.txt | grep -v middleware | sort -rV | head -1) latest; do
+  if grep -qx "$cand" /tmp/pgtags.txt; then TAG=$cand; break; fi
+done
+echo "TAG final: $TAG"
+cd /opt/supabase-local
+sed -i "s|supabase/postgrest:v12.2.0|supabase/postgrest:$TAG|" docker-compose.yml
+grep "postgrest:" docker-compose.yml
+docker pull supabase/postgrest:$TAG 2>&1 | tail -2
+echo "--- subindo"
+docker compose up -d 2>&1 | tail -10
+sleep 25
+echo "--- containers"
+docker ps --format '{{.Names}} -> {{.Status}}' | grep supa
+echo "--- health"
+. ./.secrets.env
+curl -s -m 8 http://127.0.0.1:8000/auth/v1/health | head -c 130; echo
+curl -s -m 8 -H "apikey: $ANON_KEY" -H "Authorization: Bearer $ANON_KEY" http://127.0.0.1:8000/rest/v1/ | head -c 160; echo
+echo "--- logs de quem nao subiu"
+for c in supa-db supa-auth supa-rest supa-storage supa-realtime supa-kong; do
+  st=$(docker inspect -f '{{.State.Status}}' $c 2>/dev/null || echo "n/a")
+  echo "$c: $st"
+done
+docker logs supa-kong 2>&1 | tail -3
+docker logs supa-rest 2>&1 | tail -3
+echo "### RUNC3-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNC3-START ###
+--- tags arm64 encontradas:
+ERR 2 HTTP Error 404: Not Found
+latest
+v17.1-middleware
+v17.1-middleware-linux-arm64
+v17.2-middleware
+v17.2-middleware-linux-arm64
+TAG final: latest
+    image: supabase/postgrest:latest
+Status: Downloaded newer image for supabase/postgrest:latest
+docker.io/supabase/postgrest:latest
+--- subindo
+ Container supa-db  Healthy
+ Container supa-realtime  Starting
+ Container supa-db  Healthy
+ Container supa-rest  Starting
+ Container supa-realtime  Started
+ Container supa-auth  Started
+ Container supa-storage  Started
+ Container supa-rest  Started
+ Container supa-kong  Starting
+ Container supa-kong  Started
+--- containers
+supa-kong -> Up 25 seconds (healthy)
+supa-realtime -> Restarting (1) 10 seconds ago
+supa-storage -> Restarting (1) 5 seconds ago
+supa-auth -> Restarting (1) 10 seconds ago
+supa-rest -> Up 25 seconds
+supa-db -> Up 31 seconds (healthy)
+--- health
+{
+  "message":"name resolution failed",
+  "request_id":"6353b46704f7b62f89f865392e74445f"
+}
+{"code":"PGRST002","details":null,"hint":null,"message":"Could not query the database for the schema cache. Retrying."}
+--- logs de quem nao subiu
+supa-db: running
+supa-auth: restarting
+supa-rest: running
+supa-storage: restarting
+supa-realtime: restarting
+supa-kong: running
+2026/12/04 03:12:34 [error] 1275#0: *2569 [lua] init.lua:371: execute(): DNS resolution failed: dns server error: 3 name error. Tried: ["(short)auth:(na) - cache-miss","auth.vcn10212236.oraclevcn.com:1 - cache-miss/querying/dns server error: 3 name error","auth:1 - cache-miss/querying/dns server error: 2 server failure","auth.vcn10212236.oraclevcn.com:5 - cache-miss/querying/dns server error: 3 name error","auth:5 - cache-miss/querying/dns server error: 3 name error"], client: 172.27.0.1, server: kong, request: "GET /auth/v1/health HTTP/1.1", host: "127.0.0.1:8000", request_id: "6353b46704f7b62f89f865392e74445f"
+172.27.0.1 - - [04/Dec/2026:03:12:34 +0000] "GET /auth/v1/health HTTP/1.1" 503 91 "-" "curl/7.68.0" kong_request_id: "6353b46704f7b62f89f865392e74445f"
+172.27.0.1 - - [04/Dec/2026:03:12:34 +0000] "GET /rest/v1/ HTTP/1.1" 503 119 "-" "curl/7.68.0" kong_request_id: "4f6faf1a37266d29513a8b7a8abe3c68"
+04/Dec/2026:03:12:23 +0000: Failed to load the schema cache using db-schemas=public,storage and db-extra-search-path=public. {"code":"PGRST000","details":"connection to server at \"db\" (172.27.0.2), port 5432 failed: Connection refused\n\tIs the server running on that host and accepting TCP/IP connections?\n","hint":null,"message":"Database connection error."}
+04/Dec/2026:03:12:34 +0000: {"code":"PGRST002","details":null,"hint":null,"message":"Could not query the database for the schema cache. Retrying."}
+172.27.0.7 - anon [04/Dec/2026:03:12:34 +0000] "GET / HTTP/1.1" 503 119 "" "curl/7.68.0"
+### RUNC3-END ###
+VPS-EXIT-CODE: 0
