@@ -1,0 +1,40 @@
+VPS-EXEC started at Fri Dec  4 03:34:07 UTC 2026
+===== SCRIPT ENVIADO =====
+set -u
+echo "### RUNJ-START ###"
+echo "--- usuarios atuais"
+docker exec supa-db psql -U postgres -tAc "SELECT id || ' | ' || email || ' | saldo=' || saldo || ' | ' || role || ' | importado=' || importado FROM users ORDER BY id"
+echo "--- garantindo admin do dono com saldo do CSV"
+docker exec supa-db psql -U postgres -tAc "UPDATE users SET saldo=825, importado=true, legacy='{\"recargas\":11,\"depositos_pagos\":6,\"total_depositado\":140,\"compras_catalogo\":3}'::jsonb WHERE email='luzianer213@gmail.com' RETURNING email || ' saldo=' || saldo"
+echo "--- removendo usuarios de teste (mantem so o dono)"
+docker exec supa-db psql -U postgres -tAc "DELETE FROM deposits WHERE user_id IN (SELECT id FROM users WHERE role<>'admin'); DELETE FROM orders WHERE user_id IN (SELECT id FROM users WHERE role<>'admin'); DELETE FROM support WHERE user_id IN (SELECT id FROM users WHERE role<>'admin'); DELETE FROM users WHERE role<>'admin' RETURNING email"
+echo "--- estado final"
+docker exec supa-db psql -U postgres -tAc "SELECT 'usuarios finais: ' || count(*) FROM users"
+docker exec supa-db psql -U postgres -tAc "SELECT 'admin: ' || email || ' | saldo=' || saldo || ' | role=' || role FROM users WHERE role='admin'"
+systemctl is-active loja && curl -s -m 8 -o /dev/null -w "site HTTP:%{http_code}\n" http://127.0.0.1:9001/
+echo "### RUNJ-END ###"
+===== SAIDA DA VPS =====
+Warning: Permanently added '136.248.99.220' (ED25519) to the list of known hosts.
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+### RUNJ-START ###
+--- usuarios atuais
+1 | luzianer213@gmail.com | saldo=0.00 | admin | importado=false
+2 | teste-naoimportado@x.com | saldo=0.00 | user | importado=false
+--- garantindo admin do dono com saldo do CSV
+luzianer213@gmail.com saldo=825.00
+UPDATE 1
+--- removendo usuarios de teste (mantem so o dono)
+DELETE 0
+DELETE 0
+DELETE 0
+teste-naoimportado@x.com
+DELETE 1
+--- estado final
+usuarios finais: 1
+admin: luzianer213@gmail.com | saldo=825.00 | role=admin
+active
+site HTTP:200
+### RUNJ-END ###
+VPS-EXIT-CODE: 0
